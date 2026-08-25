@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Setup - Unified User Portal</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 900px;
+            width: 100%;
+            padding: 40px;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 16px;
+        }
+        .info-box {
+            background: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 4px;
+        }
+        .info-box p {
+            margin: 10px 0;
+            color: #333;
+        }
+        .steps {
+            margin: 30px 0;
+        }
+        .step {
+            background: #f9f9f9;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .step h3 {
+            color: #667eea;
+            margin-top: 0;
+        }
+        .step p {
+            color: #555;
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 40px 0;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #229954;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(39, 174, 96, 0.4);
+        }
+        .btn-warning {
+            background: #f39c12;
+            color: white;
+        }
+        .btn-warning:hover {
+            background: #e67e22;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(243, 156, 18, 0.4);
+        }
+        .output {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+        .success {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        .error {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        .warning {
+            color: #f39c12;
+            font-weight: bold;
+        }
+        .checklist {
+            list-style: none;
+            padding: 0;
+            margin: 15px 0;
+        }
+        .checklist li {
+            padding: 10px;
+            background: #f5f5f5;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+        }
+        .checklist li:before {
+            content: "✓";
+            display: inline-block;
+            width: 25px;
+            height: 25px;
+            background: #27ae60;
+            color: white;
+            text-align: center;
+            border-radius: 50%;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+        .footer {
+            text-align: center;
+            color: #999;
+            margin-top: 40px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 System Setup & Synchronization</h1>
+        <p class="subtitle">Unified User Portal - Community Portal & Artist Portal Integration</p>
+
+        <div class="info-box">
+            <p><strong>📋 Setup Status:</strong></p>
+            <p>This setup wizard will help you synchronize the Community Portal and Artist Portal databases to ensure data consistency across both systems.</p>
+        </div>
+
+        <div class="steps">
+            <div class="step">
+                <h3>Step 1: Database Schema Migration</h3>
+                <p>The first step is to add all necessary fields to the <code>tbl_artists</code> table to make it compatible with both Community Portal and Artist Portal systems.</p>
+                <p><strong>This includes:</strong></p>
+                <ul class="checklist">
+                    <li>Artistic Specialization field</li>
+                    <li>Social Media links (Facebook, Instagram, Website)</li>
+                    <li>Contact Number & Address</li>
+                    <li>Biography & Bio fields</li>
+                    <li>Profile Picture support</li>
+                    <li>Interests field</li>
+                </ul>
+                <p><strong>⚠️ Note:</strong> This operation will only add new columns if they don't already exist. Existing data will not be affected.</p>
+            </div>
+
+            <div class="step">
+                <h3>Step 2: User Profile Synchronization</h3>
+                <p>After the schema is updated, all existing users will be synchronized. Any users without an artist profile will automatically have one created.</p>
+                <p><strong>This ensures:</strong></p>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>Every user has a unified profile in tbl_artists</li>
+                    <li>Data consistency across both portals</li>
+                    <li>Community members can be viewed as artists</li>
+                    <li>Artists can access community features</li>
+                </ul>
+            </div>
+
+            <div class="step">
+                <h3>Step 3: Verification & Testing</h3>
+                <p>After setup, verify that:</p>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>Users can log into the Community Portal with their full profile</li>
+                    <li>All social media links are editable</li>
+                    <li>Artist information syncs properly</li>
+                    <li>Profile pictures upload correctly</li>
+                </ul>
+            </div>
+        </div>
+
+        <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #ffc107;">
+            <p><strong>⚠️ Important:</strong> Before proceeding, make sure your database is backed up. If you encounter any errors during the migration, please check your database connection settings.</p>
+        </div>
+
+        <div class="action-buttons">
+            <button class="btn btn-primary" onclick="runMigration()">
+                ▶ Run Database Migration
+            </button>
+            <button class="btn btn-success" onclick="runSync()">
+                🔄 Synchronize User Data
+            </button>
+            <button class="btn btn-warning" onclick="verifySteup()">
+                ✓ Verify Setup
+            </button>
+        </div>
+
+        <div id="output" class="output" style="display:none;"></div>
+
+        <div class="footer">
+            <p>Cultural Preservation Platform - Unified User System v1.0</p>
+            <p>For support, please contact the system administrator.</p>
+        </div>
+    </div>
+
+    <script>
+        function runMigration() {
+            const output = document.getElementById('output');
+            output.style.display = 'block';
+            output.innerHTML = '<span class="warning">⏳ Running migration...</span>\n';
+
+            fetch('migrate_unify_users.php', { method: 'POST' })
+                .then(response => response.text())
+                .then(html => {
+                    output.innerHTML = html;
+                })
+                .catch(error => {
+                    output.innerHTML += '<span class="error">Error: ' + error.message + '</span>\n';
+                });
+        }
+
+        function runSync() {
+            const output = document.getElementById('output');
+            output.style.display = 'block';
+            output.innerHTML = '<span class="warning">⏳ Synchronizing user profiles...</span>\n';
+
+            fetch('sync_user_profiles.php', { method: 'POST' })
+                .then(response => response.text())
+                .then(html => {
+                    output.innerHTML = html;
+                })
+                .catch(error => {
+                    output.innerHTML += '<span class="error">Error: ' + error.message + '</span>\n';
+                });
+        }
+
+        function verifySteup() {
+            const output = document.getElementById('output');
+            output.style.display = 'block';
+            output.innerHTML = '<span class="warning">⏳ Verifying setup...</span>\n';
+
+            fetch('verify_setup.php', { method: 'POST' })
+                .then(response => response.text())
+                .then(html => {
+                    output.innerHTML = html;
+                })
+                .catch(error => {
+                    output.innerHTML += '<span class="error">Error: ' + error.message + '</span>\n';
+                });
+        }
+    </script>
+</body>
+</html>

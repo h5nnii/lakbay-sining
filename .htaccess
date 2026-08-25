@@ -1,0 +1,4 @@
+# ================================================================
+# Lakbay Sining — Hostinger / LiteSpeed configuration
+# Upload limits are handled via ini_set() in individual PHP files.
+# ================================================================

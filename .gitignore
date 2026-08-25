@@ -1,0 +1,17 @@
+# Sensitive config — never commit passwords
+config/database.php
+
+# Uploaded files (too large for GitHub)
+assets/uploads/
+
+# Third-party libraries
+vendor/
+
+# XAMPP / system files
+.DS_Store
+Thumbs.db
+*.log
+
+# Editor
+.vscode/
+.idea/
