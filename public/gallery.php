@@ -113,7 +113,7 @@ require_once __DIR__ . '/header.php';
 .mw-wall-rail {
   position:absolute; top:0; bottom:0; left:0;
   display:flex; align-items:center;
-  padding:0 12vw;
+  padding:0 15vw;
   gap:70px;
   will-change:transform;
   transition:transform .72s cubic-bezier(.4,0,.2,1);
@@ -241,8 +241,9 @@ require_once __DIR__ . '/header.php';
      Floor strip = bottom 28%. Midpoint of floor = 14% from hall bottom.
      bottom:14% pins the walker's FEET to the middle of the wooden planks. */
   bottom:14%;
-  left:6%;
+  left:4%;   /* JS overrides this — starting position only */
   z-index:15; pointer-events:none;
+  transition: left 1.1s cubic-bezier(.4,0,.2,1);
 }
 .mw-char-flip {
   display:block;   /* plain block — exact image height, no flex centering gap */
@@ -293,6 +294,95 @@ require_once __DIR__ . '/header.php';
 
 /* ── No companion — hide walker ──────────────────────────── */
 .mw-hall.no-companion .mw-char-walker { display:none !important; }
+
+/* ── Guide speech bubble — beside companion, below paintings ─ */
+.mw-guide-card {
+  position:absolute;
+  bottom:38%;                    /* companion mid-body — stays in floor zone */
+  left:calc(100% + 0.7rem);     /* default: to the RIGHT of companion */
+  transform:translateX(8px);
+  width:195px;
+  background:rgba(10,4,1,.93);
+  border:1px solid rgba(200,161,101,.42);
+  border-radius:7px;
+  padding:.75rem .9rem .7rem;
+  box-shadow:0 8px 28px rgba(0,0,0,.72), 0 0 0 1px rgba(200,161,101,.08);
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+  pointer-events:auto;
+  cursor:pointer;
+  opacity:0;
+  transition:opacity .38s ease, transform .38s ease, border-color .2s ease;
+  z-index:20;
+  white-space:normal;
+  text-decoration:none;
+}
+.mw-guide-card:hover {
+  border-color:rgba(200,161,101,.75);
+  box-shadow:0 8px 28px rgba(0,0,0,.82), 0 0 0 1px rgba(200,161,101,.22);
+}
+.mw-guide-card.mw-guide-visible {
+  opacity:1;
+  transform:translateX(0);
+}
+/* LEFT variant — card to the LEFT of companion */
+.mw-guide-card.mw-guide-left {
+  left:auto;
+  right:calc(100% + 0.7rem);
+  transform:translateX(-8px);
+}
+.mw-guide-card.mw-guide-left.mw-guide-visible {
+  transform:translateX(0);
+}
+/* Arrow pointing LEFT (companion is to the right of card) */
+.mw-guide-card::before {
+  content:''; position:absolute;
+  top:50%; left:-8px; transform:translateY(-50%);
+  width:0; height:0;
+  border-top:7px solid transparent;
+  border-bottom:7px solid transparent;
+  border-right:8px solid rgba(200,161,101,.42);
+}
+.mw-guide-card::after {
+  content:''; position:absolute;
+  top:50%; left:-5px; transform:translateY(-50%);
+  width:0; height:0;
+  border-top:6px solid transparent;
+  border-bottom:6px solid transparent;
+  border-right:6px solid rgba(10,4,1,.95);
+  z-index:1;
+}
+/* Arrow pointing RIGHT (companion is to the left of card) */
+.mw-guide-card.mw-guide-left::before {
+  left:auto; right:-8px;
+  border-right:none; border-left:8px solid rgba(200,161,101,.42);
+}
+.mw-guide-card.mw-guide-left::after {
+  left:auto; right:-5px;
+  border-right:none; border-left:6px solid rgba(10,4,1,.95);
+}
+.mw-guide-eyebrow {
+  font-family:'Cinzel',serif; font-size:.5rem;
+  letter-spacing:.2em; text-transform:uppercase;
+  color:rgba(200,161,101,.55); margin-bottom:.42rem;
+  display:flex; align-items:center; gap:.3rem;
+}
+.mw-guide-desc {
+  font-size:.76rem; color:rgba(245,241,232,.78);
+  line-height:1.6;
+}
+.mw-guide-desc.no-desc {
+  font-style:italic; color:rgba(245,241,232,.3); font-size:.7rem;
+}
+.mw-guide-cta {
+  margin-top:.5rem; padding-top:.4rem;
+  border-top:1px solid rgba(200,161,101,.14);
+  font-family:'Cinzel',serif; font-size:.55rem;
+  letter-spacing:.14em; text-transform:uppercase;
+  color:rgba(200,161,101,.65);
+  transition:color .2s;
+}
+.mw-guide-card:hover .mw-guide-cta { color:rgba(200,161,101,1); }
 
 /* ── Navigation arrows ───────────────────────────────────── */
 .mw-nav {
@@ -610,7 +700,7 @@ require_once __DIR__ . '/header.php';
 @media(max-width:820px){
   .mw-canvas img { height:clamp(110px,18vh,190px); max-width:min(24vw,180px); }
   .mw-canvas-ph  { height:clamp(110px,18vh,170px); width:min(24vw,160px); }
-  .mw-wall-rail  { gap:48px; padding:0 8vw; }
+  .mw-wall-rail  { gap:48px; padding:0 10vw; }
   .mwcs-char-card{ flex:0 0 88px; }
   .mwcs-char-card img{ height:80px; }
   .mw-modal-inner{ flex-direction:column; overflow-y:auto; max-height:94vh; gap:1.5rem; }
@@ -625,7 +715,7 @@ require_once __DIR__ . '/header.php';
 @media(max-width:520px){
   .mw-hall { height:calc(100vh - 110px); }
   @supports (height: 100dvh) { .mw-hall { height:calc(100dvh - 110px); } }
-  .mw-wall-rail { gap:36px; padding:0 5vw; }
+  .mw-wall-rail { gap:36px; padding:0 7vw; }
   .mw-canvas img { height:clamp(90px,16vh,150px); max-width:min(32vw,155px); }
   .mw-canvas-ph  { height:clamp(90px,16vh,135px); width:min(32vw,140px); }
   .mw-nav { width:40px; height:56px; font-size:1.1rem; }
@@ -669,6 +759,55 @@ require_once __DIR__ . '/header.php';
 /* Touch devices — ensure arrows are big enough */
 @media(pointer:coarse){
   .mw-nav { min-width:44px; min-height:56px; }
+}
+
+/* ── Phones & tablets: detail panel + floating controls ───── */
+@media(max-width:820px){
+  /* Detail panel: info column and its buttons use the full width */
+  .mw-modal-inner { align-items:stretch; }
+  .mw-modal-info  { width:100%; padding-bottom:1rem; }
+  .mw-modal-close { position:sticky; top:0; align-self:flex-end; z-index:5;
+                    background:rgba(16,8,4,.85); border-radius:50px; margin-bottom:-.5rem; }
+}
+@media(max-width:600px){
+  /* Bubble: a bit more compact on phones (width is set by JS to fit) */
+  .mw-guide-card  { padding:.6rem .7rem .55rem; bottom:52%; }
+  .mw-guide-desc  { font-size:.72rem; line-height:1.5; }
+  .mw-guide-eyebrow { font-size:.48rem; letter-spacing:.14em; }
+
+  /* Bottom controls in one tidy row: [companion] ……… [music] — text-size sits above music */
+  .mw-companion-btn {
+    left:.6rem; bottom:calc(.75rem + env(safe-area-inset-bottom, 0px));
+    padding:.35rem .5rem; gap:0;
+  }
+  .mw-companion-label { display:none; }           /* icon-only: just the companion thumbnail */
+  .mw-companion-thumb { width:24px; height:30px; }
+  .mwmp { right:.6rem; bottom:calc(.75rem + env(safe-area-inset-bottom, 0px)); padding:.4rem .6rem .4rem .45rem; gap:.5rem; }
+  .mwmp-info { display:none; }
+  .fs-widget { bottom:calc(4.6rem + env(safe-area-inset-bottom, 0px)) !important; }
+
+  /* Hint bar shorter */
+  #galleryHint { font-size:.62rem; }
+}
+/* Munimuni chat: sit above the music player (bottom-right) on this page,
+   with the text-size button above it */
+body .lsb-launcher { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+body .lsb-hint     { bottom: calc(10.2rem + env(safe-area-inset-bottom, 0px)); }
+body .fs-widget    { bottom: calc(9.9rem + env(safe-area-inset-bottom, 0px)) !important; }
+@media(max-width:600px){
+  body .lsb-launcher { bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px)); }
+  body .lsb-hint     { bottom: calc(9rem + env(safe-area-inset-bottom, 0px)); }
+  body .fs-widget    { bottom: calc(8.7rem + env(safe-area-inset-bottom, 0px)) !important; }
+}
+
+/* Landscape phones: short screen — smaller companion & paintings */
+@media (orientation:landscape) and (max-height:520px){
+  .mw-char-img { height:clamp(110px,34vh,170px); }
+  .mw-canvas img { height:clamp(80px,26vh,140px); }
+  .mw-modal-inner { flex-direction:row; }
+  .mw-modal-img-panel { flex:0 0 45%; }
+  .mw-modal-close { position:absolute; top:.25rem; right:.25rem; margin:0; }
+  .mw-modal-canvas img { max-height:70vh; }
 }
 </style>
 
@@ -777,6 +916,14 @@ require_once __DIR__ . '/header.php';
 
       <!-- Walking companion — sits at half the floor height from bottom -->
       <div class="mw-char-walker idle" id="mwCharWalker" style="display:none;">
+
+        <!-- Guide speech bubble — pops up when companion stops at an artwork -->
+        <div class="mw-guide-card" id="mwGuideCard">
+          <div class="mw-guide-eyebrow"><i class="fas fa-book-open"></i> About this work</div>
+          <div class="mw-guide-desc" id="mwGuideDesc"></div>
+          <div class="mw-guide-cta">View artwork &rarr;</div>
+        </div>
+
         <div class="mw-char-flip face-right" id="mwCharFlip">
           <img class="mw-char-img" id="mwCharImg" src="" alt="Gallery companion"
                onerror="this.style.display='none';document.getElementById('mwCharFallback').style.display='flex';">
@@ -970,24 +1117,44 @@ var mwHall      = document.getElementById('mwHall');
 var mwWallRail  = document.getElementById('mwWallRail');
 
 var mwArtItems  = Array.from(document.querySelectorAll('.mw-wall-piece'));
-var mwCurrent   = 0;
+var mwCurrent   = -1; // -1 = entrance (empty wall, no guide)
 var mwAnimating = false;
 
 function mwResetToStart() {
-  mwCurrent = 0;
-  requestAnimationFrame(function(){ mwScrollTo(0, true); });
+  mwCurrent = -1;
+  requestAnimationFrame(function(){ mwScrollTo(-1, true); });
 }
 
 function mwScrollTo(idx, instant) {
-  idx = Math.max(0, Math.min(mwArtItems.length - 1, idx));
+  idx = Math.max(-1, Math.min(mwArtItems.length - 1, idx));
   mwCurrent = idx;
+
+  // ── Entrance state: natural rail position, companion at far left ──
+  if (idx === -1) {
+    if (mwWallRail) {
+      if (instant) {
+        mwWallRail.style.transition = 'none';
+        mwWallRail.style.transform  = 'translateX(0)';
+        requestAnimationFrame(function(){ mwWallRail.style.transition = ''; });
+      } else {
+        mwWallRail.style.transform = 'translateX(0)';
+      }
+    }
+    mwArtItems.forEach(function(el){ el.classList.remove('focused'); });
+    mwUpdateUI();
+    mwUpdateWalkerPosition(instant);
+    return;
+  }
+
   if (!mwWallRail || !mwArtItems.length) { mwUpdateUI(); return; }
 
   var piece = mwArtItems[idx];
   if (!piece) return;
 
-  // Anchor focused painting at ~38% from left of viewport
-  var anchorX = window.innerWidth * 0.38 - piece.offsetWidth / 2;
+  // Focus paintings at 22%→78% — same feel as before but with visible
+  // empty wall at both ends so the gallery has entrance/exit breathing room
+  var _prog = mwArtItems.length > 1 ? idx / (mwArtItems.length - 1) : 0.5;
+  var anchorX = (0.22 + _prog * 0.56) * window.innerWidth - piece.offsetWidth / 2;
   var tx = anchorX - piece.offsetLeft;
 
   // Clamp: no positive shift (can't scroll right past natural start)
@@ -1010,32 +1177,140 @@ function mwScrollTo(idx, instant) {
   });
 
   mwUpdateUI();
+  mwUpdateWalkerPosition(instant);
+}
+
+/* ── Guide speech bubble ─────────────────────────────────── */
+var mwGuideTimer = null;
+
+/* Companion always tracks mwCurrent exactly after DOM settle */
+function mwFindFrontArtwork() {
+  return mwCurrent;
+}
+
+function mwShowGuideCard() {
+  clearTimeout(mwGuideTimer);
+  if (mwCurrent === -1) return; // no guide in entrance — companion is in empty wall space
+  mwGuideTimer = setTimeout(function() {
+    var card    = document.getElementById('mwGuideCard');
+    var walker  = document.getElementById('mwCharWalker');
+    if (!card || !walker || walker.style.display === 'none') return;
+
+    // Use the artwork the companion is physically in front of, not mwCurrent
+    var frontIdx = mwFindFrontArtwork();
+    var piece = mwArtItems[frontIdx];
+    if (!piece) return;
+    var aw;
+    try { aw = JSON.parse(piece.dataset.artwork); } catch(e) { return; }
+    if (!aw) return;
+
+    // Populate description only (title/artist already on the plaque below the painting)
+    var d = document.getElementById('mwGuideDesc');
+    if (d) {
+      var desc = (aw.desc || '').trim();
+      if (desc) {
+        d.textContent = desc.length > 150 ? desc.slice(0, 147) + '…' : desc;
+        d.className = 'mw-guide-desc';
+      } else {
+        d.textContent = 'No description provided for this artwork.';
+        d.className = 'mw-guide-desc no-desc';
+      }
+    }
+
+    // Put the card on whichever side of the companion has more room, and
+    // shrink it to fit so it never runs off the screen on phones.
+    // Uses the walker's *target* position (it may still be sliding there).
+    var hallW   = (mwHall ? mwHall.offsetWidth : window.innerWidth) || window.innerWidth;
+    var walkerL = (parseFloat(mwWalker.style.left) || 0) / 100 * hallW;
+    var walkerW = mwWalker.offsetWidth || 80;
+    var gap     = 18; // arrow + breathing room
+    var spaceR  = hallW - (walkerL + walkerW) - gap - 8;
+    var spaceL  = walkerL - gap - 8;
+    var useLeft = spaceL > spaceR;
+    card.classList.toggle('mw-guide-left', useLeft);
+    card.style.width = Math.round(Math.max(110, Math.min(195, useLeft ? spaceL : spaceR))) + 'px';
+
+    // Shorter excerpt when the card is narrow
+    if (d && (aw.desc || '').trim()) {
+      var max = parseInt(card.style.width, 10) < 160 ? 90 : 150;
+      var full = aw.desc.trim();
+      d.textContent = full.length > max ? full.slice(0, max - 3) + '…' : full;
+    }
+
+    // Open the artwork modal (same as clicking the painting directly)
+    card.onclick = function() { mwOpenModal(frontIdx); };
+
+    card.classList.add('mw-guide-visible');
+  }, 300); // show guide quickly — companion slides with the card so it always looks right
+}
+
+function mwHideGuideCard() {
+  clearTimeout(mwGuideTimer);
+  var card = document.getElementById('mwGuideCard');
+  if (card) { card.classList.remove('mw-guide-visible'); card.classList.remove('mw-guide-left'); }
+}
+
+/* ── Companion position: entrance = far left, artworks = aligned with painting ── */
+function mwUpdateWalkerPosition(instant) {
+  if (!mwWalker || mwWalker.style.display === 'none') return;
+  var total = mwArtItems.length;
+  if (total <= 0) return;
+
+  var leftPct;
+  if (mwCurrent === -1) {
+    // Entrance: companion stands in the empty wall before painting 1
+    leftPct = 5;
+  } else {
+    var progress = total > 1 ? mwCurrent / (total - 1) : 0.5;
+    var paintingCenterPct  = 22 + progress * 56;
+    var hallW = (mwHall ? mwHall.offsetWidth : window.innerWidth) || window.innerWidth;
+    var companionHalfPct   = (mwWalker.offsetWidth / 2) / hallW * 100;
+    leftPct = Math.max(8, Math.min(94, paintingCenterPct - companionHalfPct));
+  }
+
+  if (instant) {
+    var prev = mwWalker.style.transition;
+    mwWalker.style.transition = 'none';
+    mwWalker.style.left = leftPct + '%';
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){ mwWalker.style.transition = prev; });
+    });
+  } else {
+    mwWalker.style.left = leftPct + '%';
+  }
 }
 
 function mwNavigate(dir) {
   if (mwAnimating) return;
   var next = mwCurrent + dir;
-  if (next < 0 || next >= mwArtItems.length) return;
+  if (next < -1 || next >= mwArtItems.length) return;
+
+  mwHideGuideCard(); // hide bubble the moment we start moving
 
   mwAnimating = true;
 
+  // Lock navigation for 1.6 s total from afterScroll:
+  // companion finishes sliding at ~1.1 s, guide shows at ~0.3 s,
+  // so guide is visible for at least ~1.3 s before next nav is allowed.
   if (mwWalker && mwWalker.style.display !== 'none') {
     mwStartWalk(dir, function(){
       mwScrollTo(next);
-      setTimeout(function(){ mwAnimating = false; }, 750);
+      setTimeout(function(){ mwAnimating = false; }, 1600);
     });
   } else {
     mwScrollTo(next);
-    setTimeout(function(){ mwAnimating = false; }, 750);
+    setTimeout(function(){ mwAnimating = false; }, 1600);
   }
 }
 
 function mwUpdateUI() {
-  if (mwNavPrev) mwNavPrev.disabled = (mwCurrent <= 0);
+  if (mwNavPrev) mwNavPrev.disabled = (mwCurrent <= -1);
   if (mwNavNext) mwNavNext.disabled = (mwCurrent >= mwArtItems.length - 1);
 
   if (mwCounterEl) {
-    if (!mwArtItems.length) {
+    if (mwCurrent === -1) {
+      mwCounterEl.textContent = '→ Press to begin';
+    } else if (!mwArtItems.length) {
       mwCounterEl.textContent = 'No artworks';
     } else {
       mwCounterEl.textContent = (mwCurrent + 1) + ' / ' + mwArtItems.length;
@@ -1043,7 +1318,7 @@ function mwUpdateUI() {
   }
 
   if (mwFillEl) {
-    var pct = mwArtItems.length > 1
+    var pct = (mwCurrent >= 0 && mwArtItems.length > 1)
       ? Math.round(mwCurrent / (mwArtItems.length - 1) * 100) : 0;
     mwFillEl.style.width = pct + '%';
   }
@@ -1051,6 +1326,9 @@ function mwUpdateUI() {
   if (mwWalker) {
     setTimeout(function(){ mwWalker.classList.add('idle'); }, 1100);
   }
+
+  // Show guide card after companion arrives at the artwork
+  mwShowGuideCard();
 }
 
 /* ── Character walk animation ────────────────────────────── */
@@ -1236,8 +1514,12 @@ function mwApplyCompanion(gender, idx) {
     img.src = src; img.style.display = src ? 'block' : 'none';
     if (fb) fb.style.display = src ? 'none' : 'flex';
   }
-  if (mwWalker) mwWalker.style.display = src ? '' : 'none';
-  if (lbl) lbl.textContent = gender === 'girl' ? 'ART GUIDE' : 'ART GUIDE';
+  if (mwWalker) {
+    mwWalker.style.display = src ? '' : 'none';
+    // Snap companion to the correct position for current artwork (no slide)
+    if (src) mwUpdateWalkerPosition(true);
+  }
+  if (lbl) lbl.textContent = 'ART GUIDE';
 }
 
 function mwUpdateCompanionBtn(gender, idx) {

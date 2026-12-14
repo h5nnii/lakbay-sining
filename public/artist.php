@@ -48,7 +48,17 @@ $gmailHref    = 'https://mail.google.com/mail/?view=cm&fs=1'
               . '&su='   . rawurlencode($gmailSubject)
               . '&body=' . rawurlencode($gmailBody);
 
-$pageTitle = $artist['name'] ?? $artist['full_name'] ?? 'Artist';
+$pageTitle     = $artist['name'] ?? $artist['full_name'] ?? 'Artist';
+$ogTitle       = ($artist['name'] ?? 'Artist') . ' — Local Artist on Lakbay Sining';
+$ogDescription = !empty($artist['biography'])
+    ? mb_strimwidth(strip_tags($artist['biography']), 0, 160, '…')
+    : 'Discover ' . ($artist['name'] ?? 'this artist') . ', a verified local artist from San Juan, Batangas on Lakbay Sining Cultural Art Hub.';
+$ogImage       = !empty($artist['profile_image'])
+    ? BASE_URL . ltrim($artist['profile_image'], '/')
+    : (!empty($artworks[0]['image_url'])
+        ? BASE_URL . ltrim($artworks[0]['image_url'], '/')
+        : BASE_URL . 'assets/images/logo.png');
+$ogUrl         = BASE_URL . 'public/artist.php?id=' . $artist['artist_id'];
 require_once __DIR__ . '/header.php';
 
 // Track specific artist profile view
@@ -77,9 +87,12 @@ try {
       <!-- Avatar -->
       <div style="width:120px;height:120px;border-radius:50%;border:4px solid var(--gold);overflow:hidden;background:var(--wood-medium);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:2.5rem;color:var(--gold);">
         <?php if ($artist['profile_image']): ?>
-          <img src="<?php echo BASE_URL.htmlspecialchars($artist['profile_image']); ?>" alt="<?php echo htmlspecialchars($artist['name']); ?>" style="width:100%;height:100%;object-fit:cover;">
+          <img src="<?php echo BASE_URL.htmlspecialchars($artist['profile_image']); ?>"
+               alt="<?php echo htmlspecialchars($artist['name']); ?>"
+               style="width:100%;height:100%;object-fit:cover;"
+               onerror="this.style.display='none';">
         <?php else: ?>
-          <?php echo mb_strtoupper(mb_substr($artist['name'],0,1)); ?>
+          <?php echo htmlspecialchars(strtoupper(substr($artist['name'],0,1))); ?>
         <?php endif; ?>
       </div>
       <!-- Info -->
@@ -120,6 +133,43 @@ try {
             <i class="fas fa-comments"></i> Contact
           </button>
           <?php endif; ?>
+          <!-- Share button -->
+          <button onclick="toggleArtistShare()" class="btn btn-sm" id="artistShareToggleBtn"
+                  style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);gap:0.4rem;">
+            <i class="fas fa-share-nodes"></i> Share
+          </button>
+        </div>
+
+        <!-- Share bar (hidden by default) -->
+        <?php
+        $artistUrl  = BASE_URL . 'public/artist.php?id=' . $artist['artist_id'];
+        $artistShareText = '👨‍🎨 Discover ' . $artist['name'] . ', a local artist from San Juan, Batangas on Lakbay Sining — a cultural preservation platform!';
+        $artistFb   = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($artistUrl);
+        $artistX    = 'https://twitter.com/intent/tweet?text=' . urlencode($artistShareText) . '&url=' . urlencode($artistUrl);
+        $artistWa   = 'https://wa.me/?text=' . urlencode($artistShareText . ' ' . $artistUrl);
+        ?>
+        <div id="artistShareBar" style="display:none;margin-top:0.75rem;padding:0.85rem 1rem;background:rgba(0,0,0,0.25);border:1px solid rgba(200,161,101,0.3);border-radius:8px;backdrop-filter:blur(6px);">
+          <div style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:1.5px;color:var(--gold-light,#E8C98A);margin-bottom:0.55rem;display:flex;align-items:center;gap:0.4rem;">
+            <i class="fas fa-share-nodes"></i> Share This Artist Profile
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <a href="<?php echo $artistFb; ?>" target="_blank" rel="noopener"
+               style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.45rem 0.85rem;border-radius:6px;font-size:0.79rem;font-weight:600;text-decoration:none;background:#1877F2;color:#fff;">
+              <i class="fab fa-facebook-f"></i> Facebook
+            </a>
+            <a href="<?php echo $artistX; ?>" target="_blank" rel="noopener"
+               style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.45rem 0.85rem;border-radius:6px;font-size:0.79rem;font-weight:600;text-decoration:none;background:#000;color:#fff;">
+              <i class="fab fa-x-twitter"></i> Twitter / X
+            </a>
+            <a href="<?php echo $artistWa; ?>" target="_blank" rel="noopener"
+               style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.45rem 0.85rem;border-radius:6px;font-size:0.79rem;font-weight:600;text-decoration:none;background:#25D366;color:#fff;">
+              <i class="fab fa-whatsapp"></i> WhatsApp
+            </a>
+            <button onclick="copyArtistLink()" id="artistCopyBtn"
+               style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.45rem 0.85rem;border-radius:6px;font-size:0.79rem;font-weight:600;background:rgba(200,161,101,0.2);color:var(--gold-light,#E8C98A);border:1.5px solid rgba(200,161,101,0.4);cursor:pointer;">
+              <i class="fas fa-link"></i> <span id="artistCopyLabel">Copy Link</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -150,7 +200,7 @@ try {
               <div class="vp-artwork-thumb-placeholder"><i class="fas fa-image"></i></div>
             <?php endif; ?>
             <?php if ($aw['is_featured']): ?>
-              <span class="vp-artwork-badge"><i class="fas fa-star" style="margin-right:0.2rem;"></i>Featured</span>
+              <span class="vp-artwork-badge"><i class="fas fa-star" style="margin-right:0.2rem;"></i>Artwork of the Month</span>
             <?php endif; ?>
             <div class="vp-artwork-overlay">
               <span class="vp-artwork-overlay-btn"><i class="fas fa-eye" style="margin-right:0.35rem;"></i>View</span>
@@ -210,7 +260,7 @@ try {
               <?php endif; ?>
               <tr><td>Artworks</td><td><?php echo $artist['approved_count'] ?? 0; ?> approved</td></tr>
               <?php if (($artist['featured_count'] ?? 0) > 0): ?>
-              <tr><td>Featured</td><td><?php echo $artist['featured_count']; ?> artwork<?php echo $artist['featured_count'] > 1 ? 's' : ''; ?></td></tr>
+              <tr><td>Artwork of the Month</td><td><?php echo $artist['featured_count']; ?> artwork<?php echo $artist['featured_count'] > 1 ? 's' : ''; ?></td></tr>
               <?php endif; ?>
             </table>
           </div>
@@ -319,6 +369,34 @@ try {
 <?php require_once __DIR__ . '/footer.php'; ?>
 
 <script>
+// Share toggle + copy link
+function toggleArtistShare() {
+  var bar = document.getElementById('artistShareBar');
+  if (!bar) return;
+  var opening = bar.style.display === 'none';
+  bar.style.display = opening ? 'block' : 'none';
+}
+function copyArtistLink() {
+  var url = <?php echo json_encode($artistUrl); ?>;
+  var btn = document.getElementById('artistCopyBtn');
+  var lbl = document.getElementById('artistCopyLabel');
+  function onCopied() {
+    if (btn) { btn.style.background='#2d8a4e'; btn.style.color='#fff'; btn.style.borderColor='#2d8a4e'; }
+    if (lbl) lbl.textContent = '✓ Copied!';
+    setTimeout(function(){
+      if (btn) { btn.style.background='rgba(200,161,101,0.2)'; btn.style.color='var(--gold-light,#E8C98A)'; btn.style.borderColor='rgba(200,161,101,0.4)'; }
+      if (lbl) lbl.textContent = 'Copy Link';
+    }, 2200);
+  }
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(onCopied).catch(function(){
+      var ta=document.createElement('textarea'); ta.value=url; ta.style.cssText='position:fixed;opacity:0;'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); onCopied();
+    });
+  } else {
+    var ta=document.createElement('textarea'); ta.value=url; ta.style.cssText='position:fixed;opacity:0;'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); onCopied();
+  }
+}
+
 // Tab switching
 function switchTab(tabName) {
   document.querySelectorAll('.artist-tab').forEach(function(t){

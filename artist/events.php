@@ -56,7 +56,7 @@ $statusBadge = [
 <?php endif; ?>
 
 <!-- Tabs -->
-<div style="display:flex;gap:0.5rem;margin-bottom:1.5rem;border-bottom:2px solid var(--border);padding-bottom:0.5rem;flex-wrap:wrap;">
+<div class="ap-tabbar" style="display:flex;gap:0.5rem;margin-bottom:1.5rem;border-bottom:2px solid var(--border);padding-bottom:0.5rem;flex-wrap:wrap;">
     <a href="?tab=upcoming" class="btn <?php echo $tab!=='past'&&$tab!=='mine'?'btn-gold':'btn-secondary'; ?> btn-sm">
         <i class="fas fa-calendar-check"></i> Upcoming Events
         <?php if (!empty($upcoming)): ?><span class="badge badge-gold" style="margin-left:0.3rem;"><?php echo count($upcoming); ?></span><?php endif; ?>
@@ -65,7 +65,7 @@ $statusBadge = [
         <i class="fas fa-calendar-xmark"></i> Past Events
     </a>
     <a href="?tab=mine" class="btn <?php echo $tab==='mine'?'btn-gold':'btn-secondary'; ?> btn-sm">
-        <i class="fas fa-calendar-star"></i> My Registrations
+        <i class="fas fa-clipboard-check"></i> My Registrations
         <?php if (!empty($myRegs)): ?><span class="badge badge-gold" style="margin-left:0.3rem;"><?php echo count($myRegs); ?></span><?php endif; ?>
     </a>
 </div>

@@ -1,11 +1,12 @@
 # Sensitive config — never commit passwords
-config/database.php
+config/secrets.php
 
 # Uploaded files (too large for GitHub)
 assets/uploads/
 
 # Third-party libraries
-vendor/
+vendor/*
+!vendor/phpmailer/
 
 # XAMPP / system files
 .DS_Store
@@ -15,3 +16,18 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+# Temporary report PDFs (contain user emails, auto-deleted after 1 hour)
+storage/report_tmp/
+
+# Database backups (contain real user data — keep local only)
+database/backups/
+assets/uploads/backups/
+
+# Local-only files
+*.lnk
+.vercel
+
+# PHPMailer: only the 3 files the app loads are committed
+vendor/phpmailer/PHPMailer-7.1.1/
+vendor/phpmailer/*.zip

@@ -40,10 +40,11 @@ header('Cache-Control: post-check=0, pre-check=0', false);
 header('Pragma: no-cache');
 header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
-$artistId    = (int)($artist['artist_id'] ?? 0);
-$artistName  = htmlspecialchars($_SESSION['full_name'] ?? 'Artist');
-$artistInit  = strtoupper(substr($artistName, 0, 1));
-$unreadCount = $portal->getUnreadCount($_SESSION['user_id']);
+$artistId     = (int)($artist['artist_id'] ?? 0);
+$artistName   = htmlspecialchars($_SESSION['full_name'] ?? 'Artist');
+$artistInit   = strtoupper(substr($artistName, 0, 1));
+$unreadCount  = $portal->getUnreadCount($_SESSION['user_id']);
+$recentNotifs = $portal->getNotifications($_SESSION['user_id'], 5);
 
 $navItems = [
     ['file'=>'dashboard.php',      'label'=>'Dashboard',       'icon'=>'fa-gauge-high'],
@@ -60,10 +61,11 @@ $navItems = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#3D2B1F">
     <title><?php echo isset($pageTitle) ? htmlspecialchars($pageTitle) . ' — ' : ''; ?>Artist Portal | Lakbay Sining Cultural Art Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
-    <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/artist.css">
+    <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/artist.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/artist.css'); ?>">
     <meta name="robots" content="noindex, nofollow">
     <!-- Font-size: apply saved preference before first paint (prevents flash) -->
     <script>!function(){var s=localStorage.getItem('ls_fontSize');if(s&&s!=='normal')document.documentElement.setAttribute('data-fs',s);}();</script>
@@ -73,9 +75,9 @@ $navItems = [
     html[data-fs="large"]   { font-size: 19px; }
     html[data-fs="xlarge"]  { font-size: 22px; }
     @media (max-width: 768px) {
-      html[data-fs="normal"]  { font-size: 17px; }
-      html[data-fs="large"]   { font-size: 20px; }
-      html[data-fs="xlarge"]  { font-size: 23px; }
+      html[data-fs="normal"]  { font-size: 15px; }
+      html[data-fs="large"]   { font-size: 17px; }
+      html[data-fs="xlarge"]  { font-size: 19px; }
     }
     /* ── Font-size floating pill widget ── */
     .fs-widget {
@@ -114,18 +116,74 @@ $navItems = [
       .fs-m { width: 34px; height: 34px; }
       .fs-l { width: 38px; height: 38px; }
     }
-    /* Mobile — 44px touch targets (WCAG 2.5.5 AA) */
-    @media (max-width: 768px) {
-      .fs-widget { bottom: 1.5rem; right: 0.75rem; padding: 0.3rem 0.5rem; }
+    /* Mobile — collapsed to a small round button; tap it to show the A A A choices */
+    @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) {
+      .fs-widget { bottom: 1rem; right: 0.75rem; padding: 0.25rem; opacity: 0.92; }
+      .fs-lbl { cursor: pointer; width: 40px; height: 40px; justify-content: center;
+                padding: 0; margin: 0; border-right: none; font-size: 0.95rem; color: #E8C98A; }
+      .fs-lbl .fs-lbl-text { display: none; }
+      .fs-widget .fs-btn { display: none; }
+      .fs-widget.open { opacity: 1; }
+      .fs-widget.open .fs-lbl { border-right: 1px solid rgba(200,161,101,0.2); margin-right: 0.25rem; }
+      .fs-widget.open .fs-btn { display: flex; }
       .fs-s { font-size: 0.85rem; width: 38px; height: 38px; }
-      .fs-m { font-size: 1.1rem;  width: 42px; height: 42px; }
-      .fs-l { font-size: 1.4rem;  width: 46px; height: 46px; }
+      .fs-m { font-size: 1.1rem;  width: 40px; height: 40px; }
+      .fs-l { font-size: 1.35rem; width: 42px; height: 42px; }
     }
     /* Very small phones — hide "Text" word, keep icon to save space */
     @media (max-width: 380px) {
       .fs-lbl .fs-lbl-text { display: none; }
       .fs-lbl { padding-right: 0.35rem; margin-right: 0.25rem; }
     }
+    /* ── Notification panel — scoped so always wins regardless of artist.css version ── */
+    #apNotifDropdown .notif-drop-header {
+      display:flex;align-items:center;justify-content:space-between;
+      padding:1rem 1.1rem 0.75rem;
+      background:linear-gradient(135deg,#3D2B1F,#5C4033);
+      color:#fff;font-size:0.88rem;font-weight:700;
+    }
+    #apNotifDropdown .notif-drop-header i { color:#C8A165;margin-right:0.45rem; }
+    #apNotifDropdown .notif-drop-count {
+      font-size:0.72rem;font-weight:700;
+      background:#FF3B30;color:#fff;padding:2px 10px;border-radius:10px;
+    }
+    #apNotifDropdown .notif-drop-list { max-height:300px;overflow-y:auto; }
+    #apNotifDropdown .notif-drop-item {
+      display:flex;gap:0.75rem;padding:0.75rem 1rem;
+      border-bottom:1px solid rgba(200,161,101,0.08);
+      text-decoration:none;color:inherit;cursor:pointer;
+      position:relative;
+    }
+    #apNotifDropdown .notif-drop-item:last-child { border-bottom:none; }
+    #apNotifDropdown .notif-drop-item.unread { background:#fff8ee; }
+    #apNotifDropdown .notif-drop-item.unread::before {
+      content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:#FF3B30;
+    }
+    #apNotifDropdown .notif-drop-item:hover { background:#faf7f2; }
+    #apNotifDropdown .notif-drop-icon {
+      width:36px;height:36px;border-radius:50%;flex-shrink:0;
+      display:flex;align-items:center;justify-content:center;font-size:0.85rem;
+    }
+    #apNotifDropdown .ap-notif-icon.t-rejected  { background:rgba(255,59,48,0.15);  color:#FF3B30; }
+    #apNotifDropdown .ap-notif-icon.t-approved  { background:rgba(52,199,89,0.15);  color:#28a745; }
+    #apNotifDropdown .ap-notif-icon.t-event     { background:rgba(0,122,255,0.15);  color:#007AFF; }
+    #apNotifDropdown .ap-notif-icon.t-system    { background:rgba(200,161,101,0.18);color:#C8A165; }
+    #apNotifDropdown .ap-notif-icon.t-announce  { background:rgba(255,149,0,0.15);  color:#FF9500; }
+    #apNotifDropdown .notif-drop-body { flex:1;min-width:0; }
+    #apNotifDropdown .notif-drop-title {
+      display:block;font-size:0.82rem;font-weight:700;color:#2d1a10;
+      margin-bottom:0.15rem;
+    }
+    #apNotifDropdown .notif-drop-msg  { display:block;font-size:0.75rem;color:#6b4f3a;line-height:1.35; }
+    #apNotifDropdown .notif-drop-time { font-size:0.68rem;color:#9b7653;margin-top:0.25rem;display:block; }
+    #apNotifDropdown .notif-drop-empty { padding:2rem 1rem;text-align:center;color:#9b7653; }
+    #apNotifDropdown .notif-drop-footer {
+      display:flex;align-items:center;justify-content:center;gap:0.4rem;
+      padding:0.8rem;background:#faf7f2;
+      border-top:1px solid rgba(200,161,101,0.15);
+      font-size:0.8rem;font-weight:700;color:#8B6045;text-decoration:none;
+    }
+    #apNotifDropdown .notif-drop-footer:hover { background:rgba(200,161,101,0.15);color:#5c4033; }
     </style>
 </head>
 <body>
@@ -154,12 +212,68 @@ $navItems = [
     </div>
 
     <div class="ap-topbar-right">
-        <a href="<?php echo BASE_URL; ?>artist/notifications.php" class="ap-notif-btn" title="Notifications">
-            <i class="fas fa-bell"></i>
-            <?php if ($unreadCount > 0): ?>
-                <span class="ap-notif-badge"><?php echo $unreadCount > 9 ? '9+' : $unreadCount; ?></span>
-            <?php endif; ?>
-        </a>
+        <div class="ap-notif-wrap" id="apNotifWrap">
+            <button class="ap-notif-btn <?php echo $unreadCount > 0 ? 'has-notif' : ''; ?>"
+                    id="apNotifBtn" onclick="toggleApNotif()" title="Notifications" aria-label="Notifications">
+                <i class="fas fa-bell <?php echo $unreadCount > 0 ? 'bell-ring' : ''; ?>"></i>
+                <?php if ($unreadCount > 0): ?>
+                    <span class="ap-notif-badge notif-pulse"><?php echo $unreadCount > 9 ? '9+' : $unreadCount; ?></span>
+                <?php endif; ?>
+            </button>
+
+            <!-- Notification dropdown -->
+            <div class="ap-notif-dropdown" id="apNotifDropdown" style="display:none;position:fixed;top:70px;right:1rem;width:340px;background:#fff;border-radius:16px;box-shadow:0 8px 40px rgba(0,0,0,0.22),0 2px 8px rgba(0,0,0,0.1);border:1px solid rgba(200,161,101,0.2);z-index:9999;overflow:hidden;opacity:1;visibility:visible;transform:none;">
+                <div class="notif-drop-header">
+                    <span><i class="fas fa-bell"></i> Notifications</span>
+                    <?php if ($unreadCount > 0): ?>
+                        <span class="notif-drop-count"><?php echo $unreadCount; ?> unread</span>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (empty($recentNotifs)): ?>
+                    <div class="notif-drop-empty">
+                        <i class="fas fa-bell-slash"></i>
+                        <p>No notifications yet</p>
+                    </div>
+                <?php else: ?>
+                    <div class="notif-drop-list">
+                    <?php foreach ($recentNotifs as $n):
+                        $typeMap = [
+                            'approved'  => ['icon'=>'fa-circle-check',  'cls'=>'t-approved', 'href'=> BASE_URL . 'artist/portfolio.php'],
+                            'rejected'  => ['icon'=>'fa-circle-xmark',  'cls'=>'t-rejected', 'href'=> BASE_URL . 'artist/portfolio.php'],
+                            'event'     => ['icon'=>'fa-clipboard-check', 'cls'=>'t-event',    'href'=> BASE_URL . 'artist/events.php'],
+                            'system'    => ['icon'=>'fa-gear',          'cls'=>'t-system',   'href'=> BASE_URL . 'artist/notifications.php'],
+                            'announce'  => ['icon'=>'fa-bullhorn',      'cls'=>'t-announce', 'href'=> BASE_URL . 'artist/notifications.php'],
+                        ];
+                        $t    = $typeMap[$n['type'] ?? 'system'] ?? $typeMap['system'];
+                        $ts   = strtotime($n['created_at'] ?? '');
+                        $diff = time() - $ts;
+                        $ago  = $diff < 60 ? 'just now'
+                              : ($diff < 3600 ? floor($diff/60).'m ago'
+                              : ($diff < 86400 ? floor($diff/3600).'h ago'
+                              : date('M j', $ts)));
+                    ?>
+                        <a href="<?php echo htmlspecialchars($t['href']); ?>"
+                           class="notif-drop-item <?php echo empty($n['is_read']) ? 'unread' : ''; ?>"
+                           onclick="document.getElementById('apNotifDropdown').style.display='none'">
+                            <div class="notif-drop-icon ap-notif-icon <?php echo $t['cls']; ?>">
+                                <i class="fas <?php echo $t['icon']; ?>"></i>
+                            </div>
+                            <div class="notif-drop-body">
+                                <div class="notif-drop-title"><?php echo htmlspecialchars($n['title'] ?? ''); ?></div>
+                                <div class="notif-drop-msg"><?php echo htmlspecialchars(mb_strimwidth($n['message'] ?? '', 0, 72, '…')); ?></div>
+                                <div class="notif-drop-time"><?php echo $ago; ?></div>
+                            </div>
+                        </a>
+                    <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <a href="<?php echo BASE_URL; ?>artist/notifications.php" class="notif-drop-footer">
+                    View all notifications <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
 
         <div class="ap-avatar">
             <?php
@@ -268,7 +382,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeLogoV
 
 <!-- ── Font-size widget ── -->
 <div class="fs-widget" id="fsSizeWidget" role="group" aria-label="Adjust text size">
-  <span class="fs-lbl"><i class="fas fa-text-height"></i><span class="fs-lbl-text"> Text</span></span>
+  <span class="fs-lbl" role="button" tabindex="0" aria-label="Text size"><i class="fas fa-text-height"></i><span class="fs-lbl-text"> Text</span></span>
   <button class="fs-btn fs-s" data-size="normal"  aria-label="Normal text size"      title="Normal">A</button>
   <button class="fs-btn fs-m" data-size="large"   aria-label="Large text size"       title="Large">A</button>
   <button class="fs-btn fs-l" data-size="xlarge"  aria-label="Extra large text size" title="Extra Large">A</button>
@@ -290,7 +404,33 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeLogoV
   }
   apply(localStorage.getItem('ls_fontSize')||'normal');
   btns.forEach(function(b){ b.addEventListener('click',function(){ apply(b.getAttribute('data-size')); }); });
+  // Mobile: the "Tt" icon opens/closes the size choices; tapping elsewhere closes them
+  var lbl=w?w.querySelector('.fs-lbl'):null;
+  if(lbl){
+    lbl.addEventListener('click',function(e){ e.stopPropagation(); w.classList.toggle('open'); });
+    document.addEventListener('click',function(e){ if(!w.contains(e.target)) w.classList.remove('open'); });
+  }
 })();
+</script>
+
+<script>
+function toggleApNotif(){
+    var d=document.getElementById('apNotifDropdown');
+    var opening = d.style.display === 'none';
+    d.style.display = opening ? 'block' : 'none';
+    if(opening){
+        setTimeout(function(){
+            document.addEventListener('click',function _c(e){
+                var w=document.getElementById('apNotifWrap');
+                if(w && !w.contains(e.target)){
+                    document.getElementById('apNotifDropdown').style.display='none';
+                } else {
+                    document.addEventListener('click',_c,{once:true});
+                }
+            },{once:true});
+        },0);
+    }
+}
 </script>
 
 <!-- ==================== MAIN AREA ==================== -->

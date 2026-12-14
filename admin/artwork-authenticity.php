@@ -136,6 +136,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_coa_status']))
 // ── POST: save authenticity record ────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_authenticity'])) {
     $artId       = (int)$_POST['artwork_id'];
+    // Block saves for rejected artworks
+    $chkStmt = $db->prepare("SELECT status FROM tbl_artworks WHERE artwork_id = ?");
+    $chkStmt->execute([$artId]);
+    $chkRow = $chkStmt->fetch();
+    if (!$chkRow || $chkRow['status'] === 'Rejected') {
+        $message = ['type' => 'warning', 'text' => 'Authenticity records cannot be saved for rejected artworks.'];
+        goto skip_save;
+    }
     $authStatus  = $_POST['authentication_status']  ?? 'Not Authenticated';
     $coaAvail    = isset($_POST['coa_available'])    ? 1 : 0;
     $coaRef      = trim($_POST['coa_reference_number'] ?? '');
@@ -302,6 +310,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_authenticity']))
         $message  = ['type'=>'danger', 'text'=>'Save failed: ' . $e->getMessage()];
         $postArtId = $artId;
     } } // end try + if(!$message)
+    skip_save:;
 }
 
 // ── Resolve which artwork to edit ─────────────────────────────────────────────
@@ -323,9 +332,15 @@ if ($editId) {
     $editArtwork = $stmt->fetch();
 
     if ($editArtwork) {
-        $arStmt = $db->prepare("SELECT * FROM tbl_artwork_authenticity WHERE artwork_id = ?");
-        $arStmt->execute([$editId]);
-        $authRecord = $arStmt->fetch() ?: [];
+        if ($editArtwork['status'] === 'Rejected') {
+            $message = ['type' => 'warning', 'text' => 'Authenticity records cannot be edited for rejected artworks.'];
+            $editArtwork = null;
+            $editId = 0;
+        } else {
+            $arStmt = $db->prepare("SELECT * FROM tbl_artwork_authenticity WHERE artwork_id = ?");
+            $arStmt->execute([$editId]);
+            $authRecord = $arStmt->fetch() ?: [];
+        }
     } else {
         $editId = 0;
     }

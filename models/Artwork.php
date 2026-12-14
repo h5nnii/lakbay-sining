@@ -16,6 +16,8 @@ class Artwork extends BaseModel {
         try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN contributor_name  VARCHAR(255) DEFAULT NULL"); } catch(Exception $e){}
         try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN contributor_group VARCHAR(255) DEFAULT NULL"); } catch(Exception $e){}
         try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN added_by_admin    TINYINT(1) NOT NULL DEFAULT 0"); } catch(Exception $e){}
+        try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN rejection_reason  TEXT DEFAULT NULL"); } catch(Exception $e){}
+        try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN resubmitted_at    DATETIME DEFAULT NULL"); } catch(Exception $e){}
     }
 
     // ============================================
@@ -62,13 +64,15 @@ class Artwork extends BaseModel {
                     a.status,
                     a.created_at AS upload_date,
                     a.is_featured,
-                    a.image_url
+                    a.image_url,
+                    a.rejection_reason,
+                    a.resubmitted_at
                 FROM tbl_artworks a
                 LEFT JOIN tbl_artists art ON a.artist_id = art.artist_id
                 LEFT JOIN tbl_users u ON art.user_id = u.user_id
                 LEFT JOIN tbl_categories c ON a.category_id = c.category_id
                 {$where}
-                ORDER BY a.created_at DESC
+                ORDER BY (a.status = 'Pending' AND a.resubmitted_at IS NOT NULL) DESC, a.created_at DESC
             ";
 
             // Count total
@@ -147,7 +151,7 @@ class Artwork extends BaseModel {
         try {
             $stmt = $this->db->prepare("
                 UPDATE tbl_artworks
-                SET status = 'Approved', approved_by = ?, approval_date = NOW()
+                SET status = 'Approved', approved_by = ?, approval_date = NOW(), resubmitted_at = NULL
                 WHERE artwork_id = ?
             ");
 
@@ -164,15 +168,15 @@ class Artwork extends BaseModel {
     // ============================================
     // Reject Artwork
     // ============================================
-    public function rejectArtwork($artworkId) {
+    public function rejectArtwork($artworkId, $reason = null) {
         try {
             $stmt = $this->db->prepare("
                 UPDATE tbl_artworks
-                SET status = 'Rejected', approval_date = NOW()
+                SET status = 'Rejected', approval_date = NOW(), rejection_reason = ?, resubmitted_at = NULL
                 WHERE artwork_id = ?
             ");
 
-            $result = $stmt->execute([$artworkId]);
+            $result = $stmt->execute([$reason, $artworkId]);
 
             if ($result) {
                 return $this->response(true, 'Artwork rejected successfully');

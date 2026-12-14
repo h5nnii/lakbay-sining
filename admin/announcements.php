@@ -44,6 +44,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = ['type' => 'success', 'text' => 'Featured artwork updated on the public portal.'];
         $auditLog->logAction('Set Featured Artwork', 'Content Management', 'Artwork ID: ' . $artworkId);
 
+    } elseif ($action === 'set_artist_of_month') {
+        $artistId = (int)($_POST['artist_id'] ?? 0);
+        $db->exec("UPDATE tbl_artists SET is_artist_of_month = 0");
+        $stmt = $db->prepare("UPDATE tbl_artists SET is_artist_of_month = 1 WHERE artist_id = ?");
+        $stmt->execute([$artistId]);
+        $message = ['type' => 'success', 'text' => 'Artist of the Month updated on the public portal.'];
+        $auditLog->logAction('Set Artist of the Month', 'Content Management', 'Artist ID: ' . $artistId);
+
     } elseif ($action === 'toggle_publish') {
         $id   = (int)($_POST['announcement_id'] ?? 0);
         $stmt = $db->prepare("UPDATE tbl_announcements SET is_published = NOT is_published WHERE announcement_id = ?");
@@ -78,6 +86,22 @@ $publishedArtworks = $db->query("
     ORDER BY a.created_at DESC
     LIMIT 30
 ")->fetchAll();
+
+$artistOfMonth = $db->query("
+    SELECT art.artist_id, u.full_name AS name, art.specialization, art.profile_image
+    FROM tbl_artists art
+    JOIN tbl_users u ON art.user_id = u.user_id
+    WHERE art.is_artist_of_month = 1
+    LIMIT 1
+")->fetch();
+
+$verifiedArtists = $db->query("
+    SELECT art.artist_id, u.full_name AS name, art.specialization
+    FROM tbl_artists art
+    JOIN tbl_users u ON art.user_id = u.user_id
+    WHERE art.verification_status = 'Verified'
+    ORDER BY u.full_name ASC
+")->fetchAll();
 ?>
 
 <div class="page-header">
@@ -103,6 +127,7 @@ $publishedArtworks = $db->query("
 <div data-tabs>
     <div class="tab-nav">
         <button class="tab-btn active" onclick="switchTab('tabArtwork',this)"><i class="fas fa-image"></i> Featured Artwork</button>
+        <button class="tab-btn" onclick="switchTab('tabArtistMonth',this)"><i class="fas fa-user-star"></i> Artist of the Month</button>
         <button class="tab-btn" onclick="switchTab('tabAnnouncements',this)"><i class="fas fa-bullhorn"></i> Announcements</button>
         <button class="tab-btn" onclick="switchTab('tabArchive',this)"><i class="fas fa-book"></i> Cultural Archive</button>
     </div>
@@ -158,6 +183,63 @@ $publishedArtworks = $db->query("
                             </select>
                         </div>
                         <button type="submit" class="btn btn-gold"><i class="fas fa-star"></i> Set as Featured</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Artist of the Month Tab -->
+    <div class="tab-panel" id="tabArtistMonth">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+            <!-- Current -->
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fas fa-star"></i> Currently Artist of the Month</div></div>
+                <div class="card-body">
+                    <?php if ($artistOfMonth): ?>
+                        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;">
+                            <div style="width:64px;height:64px;border-radius:50%;overflow:hidden;background:var(--wood-medium);display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:#fff;font-family:'Cinzel',serif;flex-shrink:0;">
+                                <?php if (!empty($artistOfMonth['profile_image'])): ?>
+                                    <img src="<?php echo BASE_URL . htmlspecialchars($artistOfMonth['profile_image']); ?>" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'">
+                                <?php else: ?>
+                                    <?php echo strtoupper(substr($artistOfMonth['name'],0,1)); ?>
+                                <?php endif; ?>
+                            </div>
+                            <div>
+                                <h4 style="color:var(--wood-dark);margin:0 0 0.2rem;"><?php echo htmlspecialchars($artistOfMonth['name']); ?></h4>
+                                <p style="font-size:0.82rem;color:var(--gold-dark);margin:0;"><?php echo htmlspecialchars($artistOfMonth['specialization'] ?? ''); ?></p>
+                            </div>
+                        </div>
+                        <span class="badge badge-gold"><i class="fas fa-star"></i> Artist of the Month</span>
+                    <?php else: ?>
+                        <div class="text-center" style="padding:2rem;color:var(--wood-medium);font-style:italic;">
+                            <div style="font-size:2.5rem;opacity:0.25;margin-bottom:0.75rem;"><i class="fas fa-user-star"></i></div>
+                            No Artist of the Month selected
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <!-- Select -->
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fas fa-wrench"></i> Set Artist of the Month</div></div>
+                <div class="card-body">
+                    <p class="text-sm text-muted mb-3">Select a verified artist to spotlight on the homepage.</p>
+                    <form method="POST">
+                        <input type="hidden" name="action" value="set_artist_of_month">
+                        <div class="form-group">
+                            <label class="form-label">Select Artist</label>
+                            <select name="artist_id" class="form-control" required>
+                                <option value="">— Choose an artist —</option>
+                                <?php foreach ($verifiedArtists as $ar): ?>
+                                    <option value="<?php echo $ar['artist_id']; ?>"
+                                        <?php echo ($artistOfMonth && $artistOfMonth['artist_id'] == $ar['artist_id']) ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($ar['name']); ?>
+                                        <?php echo $ar['specialization'] ? ' — ' . htmlspecialchars($ar['specialization']) : ''; ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-gold"><i class="fas fa-star"></i> Set as Artist of the Month</button>
                     </form>
                 </div>
             </div>

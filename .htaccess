@@ -2,3 +2,11 @@
 # Lakbay Sining — Hostinger / LiteSpeed configuration
 # Upload limits are handled via ini_set() in individual PHP files.
 # ================================================================
+
+# Local XAMPP: the admin portal lives in admin/ here but is uploaded as
+# manage/ on Hostinger. Map manage/* -> admin/* only when no real manage/
+# folder exists, so the live server is unaffected.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^manage/(.*)$ admin/$1 [L,QSA]

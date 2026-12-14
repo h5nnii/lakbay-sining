@@ -19,8 +19,8 @@ if ($isEdit) {
         ob_end_clean();
         header('Location: portfolio.php?error=not_found'); exit;
     }
-    // Only allow editing pending artworks
-    if (($artwork['status'] ?? '') !== 'Pending') {
+    // Only allow editing pending artworks, or rejected ones (saving resubmits them as Pending)
+    if (!in_array($artwork['status'] ?? '', ['Pending', 'Rejected'], true)) {
         ob_end_clean();
         header('Location: portfolio.php?error=locked'); exit;
     }
@@ -136,6 +136,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
 
         if ($isEdit) {
+            // Fixing a rejected artwork = resubmission; admins see it flagged
+            if (($artwork['status'] ?? '') === 'Rejected') {
+                $data['resubmitted_at'] = date('Y-m-d H:i:s');
+            }
             $result = $portal->updateArtwork($editId, $artistId, $data);
         } else {
             $result = $portal->submitArtwork($artistId, $data);
@@ -180,6 +184,19 @@ $curDimD  = $_POST['dim_diameter']  ?? fmtDimVal($artwork['dim_diameter'] ?? '')
     <div class="ap-alert <?php echo $message['type']; ?>">
         <div class="ap-alert-icon"><i class="fas <?php echo $message['type']==='success' ? 'fa-check' : 'fa-triangle-exclamation'; ?>"></i></div>
         <div class="ap-alert-body"><?php echo htmlspecialchars($message['text']); ?></div>
+    </div>
+<?php endif; ?>
+
+<?php if ($isEdit && ($artwork['status'] ?? '') === 'Rejected'): ?>
+    <div class="ap-alert error">
+        <div class="ap-alert-icon"><i class="fas fa-circle-exclamation"></i></div>
+        <div class="ap-alert-body">
+            <strong>This artwork was not approved.</strong> Fix the items below, then save to resubmit it for review.
+            <?php if (!empty($artwork['rejection_reason'])): ?>
+                <div style="margin-top:0.4rem;white-space:pre-line;"><strong>Reason:</strong>
+<?php echo htmlspecialchars($artwork['rejection_reason']); ?></div>
+            <?php endif; ?>
+        </div>
     </div>
 <?php endif; ?>
 
@@ -445,7 +462,7 @@ input[type="number"] { -moz-appearance: textfield; }
                 <ul class="text-sm" style="padding-left:1.25rem;color:var(--text-secondary);line-height:2;">
                     <li>Your artwork will be reviewed by an administrator.</li>
                     <li>Approved artworks appear in the public gallery.</li>
-                    <li>You can edit artworks that are still pending review.</li>
+                    <li>You can edit artworks that are still pending review, or rejected ones — saving sends them back for review.</li>
                     <li>Approved or Featured artworks cannot be edited.</li>
                 </ul>
             </div>

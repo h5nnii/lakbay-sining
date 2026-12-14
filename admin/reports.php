@@ -28,6 +28,8 @@ try {
     $uniqueVisitors     = (int)$db->query("SELECT COUNT(DISTINCT visitor_hash) FROM tbl_visitor_analytics")->fetchColumn();
     $artworkViews       = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='artwork_view'")->fetchColumn();
     $artistViews        = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='artist_view'")->fetchColumn();
+    $qrScans = 0;
+    try { $qrScans = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='qr_scan'")->fetchColumn(); } catch(Exception $e) {}
     $eventViews         = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='event_view'")->fetchColumn();
     $contactClicks      = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='contact_click'")->fetchColumn();
     $searchUses         = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='search_used'")->fetchColumn();
@@ -416,6 +418,13 @@ try {
             <div class="ec-value"><?php echo number_format($artistViews); ?></div>
             <div class="ec-sub">By Public Visitors</div>
         </div>
+        <div class="engage-card" style="border-left-color:#5C4033;" onclick="window.location='website-analytics.php'" title="Go to Website Analytics">
+            <i class="fas fa-arrow-up-right-from-square ec-arrow"></i>
+            <div class="ec-icon" style="color:#5C4033;"><i class="fas fa-qrcode"></i></div>
+            <div class="ec-label">QR Code Scans</div>
+            <div class="ec-value"><?php echo number_format($qrScans); ?></div>
+            <div class="ec-sub">From Exhibit Labels</div>
+        </div>
         <div class="engage-card" style="border-left-color:#e67e22;" onclick="rptSwitchTab('community')" title="Go to Events &amp; Community">
             <i class="fas fa-arrow-up-right-from-square ec-arrow"></i>
             <div class="ec-icon" style="color:#e67e22;"><i class="fas fa-calendar-days"></i></div>
@@ -792,6 +801,7 @@ try {
                     'page_view'          => 'Page Views',
                     'artwork_view'       => 'Artwork Views',
                     'artist_view'        => 'Artist Profile Views',
+                    'qr_scan'            => 'QR Code Scans',
                     'event_view'         => 'Event Page Views',
                     'search_used'        => 'Search Usage',
                     'contact_click'      => 'Contact Clicks',
@@ -1646,6 +1656,7 @@ function exportMainCSV() {
         ['Today\'s Visits',<?php echo $todayVisits; ?>],
         ['Artwork Views',<?php echo $artworkViews; ?>],
         ['Artist Profile Views',<?php echo $artistViews; ?>],
+        ['QR Code Scans',<?php echo $qrScans; ?>],
         ['Contact Clicks',<?php echo $contactClicks; ?>],
         ['Search Uses',<?php echo $searchUses; ?>],
         ['Visitor Experience Submissions',<?php echo $veTotal; ?>],

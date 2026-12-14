@@ -10,9 +10,10 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/constants.php';
 
-/* ── Auth guard ── */
-if (empty($_SESSION['user_id']) || empty($_SESSION['role'])) {
-    die('Unauthorized.');
+/* ── Auth guard: Super Administrators only (the report lists user emails) ── */
+if (empty($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'Super Administrator') {
+    header('Location: ' . BASE_URL . 'login.php?msg=' . (empty($_SESSION['user_id']) ? 'session_expired' : 'access_denied'));
+    exit;
 }
 
 $adminName = htmlspecialchars($_SESSION['full_name'] ?? 'Administrator');
@@ -50,6 +51,8 @@ try {
     $contactClicks  = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='contact_click'")->fetchColumn();
     $searchUses     = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='search_used'")->fetchColumn();
 } catch(Exception $e){$totalVisits=$uniqueSessions=$artworkViews=$artistViews=$eventViews=$contactClicks=$searchUses=0;}
+$qrScans = 0;
+try { $qrScans = (int)$db->query("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type='qr_scan'")->fetchColumn(); } catch(Exception $e) {}
 
 /* ── Category stats ── */
 $categoryStats = $db->query("
@@ -237,6 +240,8 @@ foreach($monthlyRows as $r){
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#5C4033">
 <title>Lakbay Sining — Report <?php echo $reportDate; ?></title>
 <style>
 /* ── Reset ── */
@@ -438,12 +443,52 @@ canvas { max-width: 100%; }
 }
 .print-controls button:hover { background: #a07846; }
 
+/* ── Phones & tablets (screen only — printing/PDF keep the A4 layout) ── */
+@media screen and (max-width: 768px) {
+    html:not(.pdf-export) body { font-size: 13px; }
+    html:not(.pdf-export) .print-controls { flex-wrap: wrap; position: sticky; top: 0; z-index: 50; padding: 10px 12px; gap: 8px; }
+    html:not(.pdf-export) .print-controls .pc-title { flex-basis: 100%; font-size: 13px; }
+    html:not(.pdf-export) .print-controls .pc-meta { flex-basis: 100%; margin-left: 0 !important; font-size: 10.5px !important; }
+    html:not(.pdf-export) .print-controls button { flex: 1 1 0; padding: 11px 8px; font-size: 13px; justify-content: center; }
+    html:not(.pdf-export) .report-body { padding: 14px 12px !important; }
+    html:not(.pdf-export) .rpt-logo-row { flex-direction: column; gap: 10px; }
+    html:not(.pdf-export) .rpt-meta { text-align: left; font-size: 11.5px; word-break: break-word; }
+    html:not(.pdf-export) .rpt-org-name { font-size: 18px; }
+    html:not(.pdf-export) .rpt-org-sub { font-size: 10.5px; }
+    html:not(.pdf-export) .rpt-title { font-size: 16px; }
+    html:not(.pdf-export) .rpt-subtitle { font-size: 11.5px; }
+    html:not(.pdf-export) .rpt-section-title { font-size: 12.5px; }
+    html:not(.pdf-export) .impact-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    html:not(.pdf-export) .impact-cell { padding: 8px 10px; }
+    html:not(.pdf-export) .impact-cell .ic-label { font-size: 9.5px; }
+    html:not(.pdf-export) .impact-cell .ic-value { font-size: 18px; }
+    html:not(.pdf-export) .impact-cell .ic-value[style] { font-size: 12px !important; }
+    html:not(.pdf-export) .impact-cell .ic-sub { font-size: 9.5px; }
+    html:not(.pdf-export) .cols-2 { grid-template-columns: 1fr; }
+    /* Tables: readable size, swipe sideways */
+    html:not(.pdf-export) .rpt-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; font-size: 12px; }
+    html:not(.pdf-export) .rpt-table thead th { font-size: 10.5px; padding: 7px 9px; }
+    html:not(.pdf-export) .rpt-table tbody td { padding: 7px 9px; }
+    html:not(.pdf-export) .badge { font-size: 9.5px; padding: 2px 6px; }
+    html:not(.pdf-export) .summary-pill { font-size: 11.5px; padding: 4px 10px; }
+    html:not(.pdf-export) .rpt-footer { flex-direction: column; gap: 4px; font-size: 10px; }
+    html:not(.pdf-export) .chart-wrap { max-width: 100%; }
+    html:not(.pdf-export) .swipe-hint { display: block; }
+}
+.swipe-hint { display: none; font-size: 11px; color: #8B6045; margin: 0 0 8px; }
+.print-controls button { display: inline-flex; align-items: center; gap: 6px; }
+.print-controls button svg { width: 14px; height: 14px; fill: currentColor; flex-shrink: 0; }
+.print-controls button:disabled { opacity: .6; cursor: wait; }
+.pc-note { display: none; flex-basis: 100%; background: rgba(255,255,255,.12); border-radius: 6px; padding: 8px 10px; font-size: 11.5px; line-height: 1.45; }
+.pc-note.show { display: block; }
+
 @media print {
     .print-controls { display: none; }
     body { font-size: 10px; }
     .rpt-section { page-break-inside: avoid; }
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
 <?php if ($showCharts): ?>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <?php endif; ?>
@@ -452,14 +497,16 @@ canvas { max-width: 100%; }
 
 <!-- Print controls (hidden on print) -->
 <div class="print-controls">
-    <strong>Lakbay Sining Report Preview</strong>
-    <button onclick="window.print()">&#128438; Print / Save as PDF</button>
-    <button onclick="window.close()">&#x2715; Close</button>
-    <span style="margin-left:auto;font-size:9px;opacity:.75;">Generated <?php echo $generatedAt; ?> by <?php echo $adminName; ?></span>
+    <strong class="pc-title">Lakbay Sining Report Preview</strong>
+    <button type="button" id="btnPdf" onclick="downloadPdf()"><svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg><span>Download PDF</span></button>
+    <button type="button" onclick="printReport()"><svg viewBox="0 0 24 24"><path d="M6 2h12v5H6V2zm-2 7h16a2 2 0 012 2v6h-4v5H6v-5H2v-6a2 2 0 012-2zm4 8v3h8v-3H8z"/></svg><span>Print</span></button>
+    <button type="button" onclick="closeReport()"><svg viewBox="0 0 24 24"><path d="M18.3 5.7L12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg><span>Close</span></button>
+    <div class="pc-note" id="pcNote"></div>
+    <span class="pc-meta" style="margin-left:auto;font-size:9px;opacity:.75;">Generated <?php echo $generatedAt; ?> by <?php echo $adminName; ?></span>
 </div>
 
 <!-- ══ REPORT BODY ══════════════════════════════════════════════════ -->
-<div style="padding:12px 14px;">
+<div class="report-body" id="reportBody" style="padding:12px 14px;">
 
 <!-- Report Header -->
 <div class="rpt-header">
@@ -495,6 +542,7 @@ if (inSec($sections,'impact')): ?>
         <div class="impact-cell"><div class="ic-label">Website Visits</div><div class="ic-value"><?php echo number_format($totalVisits); ?></div><div class="ic-sub"><?php echo number_format($uniqueSessions); ?> Unique Visitors</div></div>
         <div class="impact-cell"><div class="ic-label">Artwork Views</div><div class="ic-value"><?php echo number_format($artworkViews); ?></div><div class="ic-sub">By Public Visitors</div></div>
         <div class="impact-cell"><div class="ic-label">Artist Profile Views</div><div class="ic-value"><?php echo number_format($artistViews); ?></div><div class="ic-sub">By Public Visitors</div></div>
+        <div class="impact-cell"><div class="ic-label">QR Code Scans</div><div class="ic-value"><?php echo number_format($qrScans); ?></div><div class="ic-sub">From Exhibit Labels</div></div>
         <div class="impact-cell"><div class="ic-label">Visitor Experiences</div><div class="ic-value"><?php echo number_format($veTotal); ?></div><div class="ic-sub"><?php echo number_format($veApproved); ?> Approved</div></div>
         <div class="impact-cell"><div class="ic-label">Most Viewed Artwork</div><div class="ic-value" style="font-size:9px;line-height:1.3;"><?php echo htmlspecialchars(mb_strimwidth($topArtworkName,0,30,'…')); ?></div><div class="ic-sub"><?php echo number_format($topArtworkViews); ?> views</div></div>
         <div class="impact-cell"><div class="ic-label">Most Viewed Artist</div><div class="ic-value" style="font-size:9px;"><?php echo htmlspecialchars(mb_strimwidth($topArtistName,0,30,'…')); ?></div><div class="ic-sub"><?php echo number_format($topArtistViews); ?> views</div></div>
@@ -845,6 +893,8 @@ if ($showCharts && inSec($sections,'artworks') && !empty($monthLabels)): ?>
 <?php if($showCharts): ?>
 <script>
 (function(){
+    // No animation: charts must be fully drawn when printed or saved as PDF
+    Chart.defaults.animation = false;
     var W='#5C4033', G='#C8A165';
     var catColors=['#5C4033','#C8A165','#27AE60','#2980B9','#E67E22','#8E44AD','#C0392B','#16A085','#D35400','#7F8C8D'];
     var catLabels=<?php echo json_encode($catLabels); ?>;
@@ -875,5 +925,113 @@ if ($showCharts && inSec($sections,'artworks') && !empty($monthLabels)): ?>
 </script>
 <?php endif; ?>
 
+<script>
+/* ── Report actions: Download PDF / Print / Close ─────────────────────
+   window.print() and window.close() do nothing inside in-app browsers
+   (Messenger, Facebook, Instagram), so the PDF is generated in the page
+   with html2pdf, and Close falls back to going back to Reports. */
+var REPORT_FILE = 'Lakbay-Sining-Report-<?php echo date('Y-m-d'); ?>.pdf';
+function isInAppBrowser(){ return /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent || ''); }
+function showNote(msg){ var n=document.getElementById('pcNote'); if(!n) return; n.textContent=msg; n.classList.add('show'); }
+
+function isAndroid(){ return /Android/i.test(navigator.userAgent || ''); }
+function showNoteHtml(html){ var n=document.getElementById('pcNote'); if(!n) return; n.innerHTML=html; n.classList.add('show'); }
+
+function pdfOptions(){
+    return {
+        margin:      [10, 8, 12, 8],
+        filename:    REPORT_FILE,
+        image:       { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak:   { mode: ['css', 'legacy'], avoid: ['tr', '.impact-cell', '.rpt-section-title', '.chart-wrap'] }
+    };
+}
+
+// In-app browsers: upload the PDF and download it through a normal link
+function deliverViaServer(blob){
+    var fd = new FormData();
+    fd.append('pdf', blob, REPORT_FILE);
+    return fetch('report-pdf.php', {
+        method: 'POST', body: fd, credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function(r){
+        return r.json().then(function(j){ if (!r.ok || !j.url) throw new Error(j.error || 'Upload failed'); return j; });
+    }).then(function(j){
+        var url = new URL(j.url, location.href).href;
+        var u = new URL(url);
+        var chrome = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=' + u.protocol.replace(':','') + ';package=com.android.chrome;end';
+        var btn = 'display:inline-block;margin:6px 6px 0 0;padding:9px 14px;border-radius:5px;font-weight:700;text-decoration:none;';
+        showNoteHtml(
+            '<strong>Your PDF is ready.</strong> The download should start now. If it doesn\'t:<br>' +
+            '<a href="' + url + '" style="' + btn + 'background:#C8A165;color:#fff;">Download again</a>' +
+            (isAndroid() ? '<a href="' + chrome + '" style="' + btn + 'background:#fff;color:#5C4033;">Open in Chrome</a>' : '') +
+            '<div style="margin-top:6px;opacity:.8;font-size:11px;">This private link works for 1 hour.</div>'
+        );
+        location.href = url;   // starts the download (Content-Disposition: attachment)
+    });
+}
+
+function downloadPdf(){
+    var btn = document.getElementById('btnPdf');
+    var lbl = btn ? btn.querySelector('span') : null;
+    if (typeof html2pdf === 'undefined') { showNote('The PDF tool is still loading — please try again in a moment.'); return; }
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = 'Preparing…';
+    // Drop the phone layout while exporting so the PDF always uses the A4 layout
+    document.documentElement.classList.add('pdf-export');
+    var restore = function(){
+        document.documentElement.classList.remove('pdf-export');
+        if (btn) btn.disabled = false; if (lbl) lbl.textContent = 'Download PDF';
+    };
+    var worker = html2pdf().set(pdfOptions()).from(document.getElementById('reportBody'));
+
+    if (!isInAppBrowser()) {
+        worker.save().then(restore).catch(function(){
+            restore(); showNote('Could not create the PDF. Please try again.');
+        });
+        return;
+    }
+    showNote('Creating your PDF…');
+    worker.outputPdf('blob').then(function(blob){
+        restore();
+        return deliverViaServer(blob);
+    }).catch(function(e){
+        restore();
+        showNote('Could not prepare the download: ' + (e && e.message ? e.message : 'please try again') + '.');
+    });
+}
+
+function printReport(){
+    if (isInAppBrowser()) {
+        showNote('Printing is not available inside this app browser. Tap Download PDF, then open the PDF to print or share it.');
+        return;
+    }
+    window.print();
+}
+
+function closeReport(){
+    // Works when opened as a pop-up from Reports; otherwise go back to Reports
+    if (window.opener && !window.opener.closed) window.close();
+    setTimeout(function(){
+        if (history.length > 1) history.back();
+        else location.href = 'reports.php';
+    }, 250);
+}
+
+// Small "swipe" hint above tables that are wider than the screen
+window.addEventListener('load', function(){
+    document.querySelectorAll('.rpt-table').forEach(function(t){
+        if (t.scrollWidth > t.clientWidth + 4) {
+            var h = document.createElement('div');
+            h.className = 'swipe-hint';
+            h.textContent = '↔ Swipe the table sideways to see all columns';
+            t.parentNode.insertBefore(h, t);
+        }
+    });
+});
+</script>
+
 </body>
+
 </html>

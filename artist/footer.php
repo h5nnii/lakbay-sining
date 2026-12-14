@@ -13,7 +13,7 @@
     });
     // Close sidebar when clicking outside on mobile
     main && main.addEventListener('click', function(){
-        if (window.innerWidth <= 768) sidebar.classList.remove('open');
+        if (window.innerWidth <= 768 || window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches) sidebar.classList.remove('open');
     });
 })();
 

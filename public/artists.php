@@ -58,9 +58,11 @@ require_once __DIR__ . '/header.php';
         <div class="vp-artist-cover"></div>
         <div class="vp-artist-avatar">
           <?php if ($ar['profile_image']): ?>
-            <img src="<?php echo BASE_URL . htmlspecialchars($ar['profile_image']); ?>" alt="<?php echo htmlspecialchars($ar['name']); ?>">
+            <img src="<?php echo BASE_URL . htmlspecialchars($ar['profile_image']); ?>"
+                 alt="<?php echo htmlspecialchars($ar['name']); ?>" loading="lazy"
+                 onerror="this.style.display='none';">
           <?php else: ?>
-            <?php echo mb_strtoupper(mb_substr($ar['name'],0,1)); ?>
+            <?php echo htmlspecialchars(strtoupper(substr($ar['name'],0,1))); ?>
           <?php endif; ?>
         </div>
         <div class="vp-artist-name"><?php echo htmlspecialchars($ar['name']); ?></div>
@@ -78,7 +80,7 @@ require_once __DIR__ . '/header.php';
             <i class="fas fa-image fa-xs" style="margin-right:0.3rem;color:var(--gold);"></i>
             <?php echo $ar['number_of_artworks'] ?? 0; ?> Artwork<?php echo ($ar['number_of_artworks'] ?? 0) !== 1 ? 's' : ''; ?>
           </div>
-          <?php if ($ar['facebook_url'] || $ar['messenger_url'] || $ar['instagram_url']): ?>
+          <?php if ($ar['facebook_url'] || $ar['messenger_url'] || $ar['instagram_url'] || $ar['email']): ?>
           <div style="display:flex;gap:0.35rem;">
             <?php if ($ar['facebook_url']): ?>
             <a href="<?php echo htmlspecialchars($ar['facebook_url']); ?>" target="_blank" rel="noopener"
@@ -101,6 +103,13 @@ require_once __DIR__ . '/header.php';
               <i class="fab fa-instagram"></i>
             </a>
             <?php endif; ?>
+            <?php if ($ar['email']): ?>
+            <a href="mailto:<?php echo htmlspecialchars($ar['email']); ?>"
+               style="width:26px;height:26px;border-radius:50%;background:var(--cream);display:flex;align-items:center;justify-content:center;color:var(--wood-dark);font-size:0.75rem;transition:background 0.2s,color 0.2s;position:relative;z-index:3;"
+               aria-label="Email">
+              <i class="fas fa-envelope"></i>
+            </a>
+            <?php endif; ?>
           </div>
           <?php endif; ?>
         </div>
@@ -112,10 +121,10 @@ require_once __DIR__ . '/header.php';
         </div>
         <?php endif; ?>
 
-        <div style="text-align:center;margin-top:auto;padding-top:0.85rem;position:relative;z-index:2;">
-          <span class="vp-artist-view-btn">
+        <div style="text-align:center;margin-top:auto;padding-top:0.85rem;position:relative;z-index:3;">
+          <a href="<?php echo $profileUrl; ?>" class="vp-artist-view-btn" style="position:relative;z-index:3;text-decoration:none;">
             <i class="fas fa-user fa-xs"></i> View Profile
-          </span>
+          </a>
         </div>
       </div>
       <?php endforeach; ?>

@@ -1,0 +1,8 @@
+# Never upload secrets, backups, or local-only files to Vercel
+config/secrets.php
+database/backups/
+assets/uploads/backups/
+storage/report_tmp/
+*.log
+*.lnk
+.vscode/

@@ -99,7 +99,7 @@ $cover  = $artist['cover_photo']   ?? '';
 <div class="ap-profile-card" style="background:#fff;border-radius:16px;box-shadow:0 2px 12px rgba(92,64,51,0.12);overflow:visible;margin-bottom:2rem;">
 
     <!-- Cover photo (220px, rounded top corners) -->
-    <div style="width:100%;height:220px;background:linear-gradient(135deg,#3D2B1F 0%,#5C4033 50%,#9B7653 100%);border-radius:16px 16px 0 0;overflow:hidden;">
+    <div class="ap-prof-cover" style="width:100%;height:220px;background:linear-gradient(135deg,#3D2B1F 0%,#5C4033 50%,#9B7653 100%);border-radius:16px 16px 0 0;overflow:hidden;">
         <?php if ($cover && file_exists(__DIR__.'/../'.ltrim($cover,'/'))): ?>
             <img src="<?php echo BASE_URL.ltrim(htmlspecialchars($cover),'/'); ?>" alt="Cover" style="width:100%;height:100%;object-fit:cover;">
         <?php endif; ?>
@@ -112,7 +112,7 @@ $cover  = $artist['cover_photo']   ?? '';
       name div & stats div use padding-top:68px to push their TEXT below the cover line,
       while still being in the same flex row (so they're beside the avatar, not under it).
     -->
-    <div style="
+    <div class="ap-prof-row" style="
         display:flex;
         align-items:flex-start;
         gap:0;
@@ -139,11 +139,11 @@ $cover  = $artist['cover_photo']   ?? '';
         </div>
 
         <!-- Name / info — flex:1 takes remaining width; padding-top clears below the cover -->
-        <div style="flex:1;padding-top:68px;padding-left:1rem;min-width:0;">
+        <div class="ap-prof-info" style="flex:1;padding-top:68px;padding-left:1rem;min-width:0;">
             <h2 style="font-size:1.25rem;font-weight:700;color:#5C4033;margin:0 0 .2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 <?php echo htmlspecialchars($artist['full_name']??''); ?>
             </h2>
-            <div style="font-size:.82rem;color:#9A7E6B;margin-top:.18rem;">
+            <div class="ap-prof-email" style="font-size:.82rem;color:#9A7E6B;margin-top:.18rem;">
                 <i class="fas fa-envelope" style="color:#9B7653;margin-right:.3rem;"></i><?php echo htmlspecialchars($artist['email']??''); ?>
             </div>
             <?php if (!empty($artist['specialization'])): ?>
@@ -158,7 +158,7 @@ $cover  = $artist['cover_photo']   ?? '';
         </div>
 
         <!-- Stats: flex-shrink:0 keeps them on the right; padding-top aligns with name -->
-        <div style="display:flex;gap:2rem;flex-shrink:0;padding-top:72px;padding-left:1rem;">
+        <div class="ap-prof-stats" style="display:flex;gap:2rem;flex-shrink:0;padding-top:72px;padding-left:1rem;">
             <div style="text-align:center;">
                 <div style="font-size:1.55rem;font-weight:700;color:#5C4033;line-height:1.1;"><?php echo $stats['total']; ?></div>
                 <div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:#9A7E6B;margin-top:.15rem;">Artworks</div>
@@ -380,6 +380,23 @@ $cover  = $artist['cover_photo']   ?? '';
     cursor:pointer; transition:all .2s;
 }
 .bullet-add-btn:hover { background:rgba(200,161,101,0.08); border-color:#C8A165; }
+
+/* ── Profile header: stack photo, info and stats on narrow screens ── */
+.ap-prof-email { overflow-wrap:break-word; word-break:break-all; }
+@media (max-width: 900px) {
+    .ap-prof-row   { flex-wrap:wrap; }
+    .ap-prof-stats { width:100%; padding-top:1rem !important; padding-left:0 !important; justify-content:flex-start; }
+}
+@media (max-width: 600px) {
+    .ap-prof-cover { height:150px !important; }
+    .ap-prof-row   { flex-direction:column; align-items:center !important; text-align:center; padding:0 1rem 1.25rem !important; margin-top:-55px !important; }
+    .ap-prof-row .ap-profile-av { width:110px !important; height:110px !important; }
+    .ap-prof-info  { width:100%; padding:0.75rem 0 0 !important; }
+    .ap-prof-info h2 { white-space:normal !important; }
+    .ap-prof-info > div:last-child { justify-content:center; }
+    .ap-prof-stats { justify-content:center; gap:0 !important; border-top:1px solid rgba(200,161,101,0.2); margin-top:1rem; padding-top:0.9rem !important; }
+    .ap-prof-stats > div { flex:1; }
+}
 </style>
 
 <script>

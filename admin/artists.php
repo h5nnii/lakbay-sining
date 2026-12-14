@@ -3,6 +3,25 @@
  * Artists Database — SAN JUAN Cultural Art Hub
  */
 
+// Handle JSON AJAX actions BEFORE any HTML output
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'change_status') {
+    require_once __DIR__ . '/../models/AuditLog.php';
+    require_once __DIR__ . '/../config/database.php';
+    header('Content-Type: application/json');
+    $db     = getDB();
+    $userId = (int)($_POST['user_id'] ?? 0);
+    $ns     = $_POST['new_status'] ?? '';
+    if ($userId && in_array($ns, ['Active', 'Inactive', 'Suspended'], true)) {
+        $db->prepare("UPDATE tbl_users SET status = ? WHERE user_id = ?")->execute([$ns, $userId]);
+        $auditLog = new AuditLog();
+        $auditLog->logAction('Changed Artist Status', 'Artists Database', "User ID: {$userId} → Account: {$ns}");
+        echo json_encode(['success' => true, 'status' => $ns]);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'Invalid request.']);
+    }
+    exit;
+}
+
 $pageTitle = 'Artists Database';
 require_once 'header.php';
 
@@ -50,19 +69,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($ar) ArtistPortal::createNotification($ar['user_id'], 'Application Not Approved', 'Your artist registration application was not approved at this time. Please contact the administrator for more information.', 'system', $artistId);
         } catch (Exception $e) {}
 
-    } elseif ($action === 'change_status') {
-        header('Content-Type: application/json');
-        $db     = getDB();
-        $userId = (int)($_POST['user_id'] ?? 0);
-        $ns     = $_POST['new_status'] ?? '';
-        if ($userId && in_array($ns, ['Active', 'Inactive', 'Suspended'], true)) {
-            $db->prepare("UPDATE tbl_users SET status = ? WHERE user_id = ?")->execute([$ns, $userId]);
-            $auditLog->logAction('Changed Artist Status', 'Artists Database', "User ID: {$userId} → Account: {$ns}");
-            echo json_encode(['success' => true, 'status' => $ns]);
-        } else {
-            echo json_encode(['success' => false, 'message' => 'Invalid request.']);
-        }
-        exit;
     }
 }
 

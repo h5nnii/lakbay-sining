@@ -6,10 +6,11 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/constants.php';
 require_once __DIR__ . '/models/VisitorPortal.php';
 
-$vp       = new VisitorPortal();
-$featured = $vp->getFeaturedArtworks(5);
-$latest   = $vp->getLatestArtworks(8);
-$artists  = $vp->getFeaturedArtists(4);
+$vp            = new VisitorPortal();
+$featured      = $vp->getFeaturedArtworks(5);
+$latest        = $vp->getLatestArtworks(8);
+$artists       = $vp->getFeaturedArtists(4);
+$artistOfMonth = $vp->getArtistOfMonth();
 $events   = $vp->getUpcomingEvents(4);
 $announcements = $vp->getAnnouncements(4);
 $categories    = $vp->getCategories();
@@ -96,9 +97,9 @@ require_once __DIR__ . '/public/header.php';
     <div class="vp-section-header reveal">
       <div class="vp-section-title-wrap">
         <div class="vp-section-eyebrow">Curated Selection</div>
-        <h2 class="vp-section-title" id="featuredHeading">Featured Artworks</h2>
+        <h2 class="vp-section-title" id="featuredHeading">Artwork of the Month</h2>
       </div>
-      <a href="public/discover.php?sort=featured" class="btn btn-outline-brown btn-sm">View All Featured</a>
+      <a href="public/discover.php?sort=featured" class="btn btn-outline-brown btn-sm">View Artwork of the Month</a>
     </div>
 
     <div class="vp-featured-layout">
@@ -111,7 +112,7 @@ require_once __DIR__ . '/public/header.php';
           <div style="width:100%;height:100%;background:linear-gradient(135deg,var(--wood-dark),var(--wood-medium));display:flex;align-items:center;justify-content:center;font-size:5rem;color:var(--gold);opacity:0.4;"><i class="fas fa-image"></i></div>
         <?php endif; ?>
         <div class="vp-featured-caption">
-          <div class="badge">Featured</div>
+          <div class="badge">Artwork of the Month</div>
           <h3><?php echo htmlspecialchars($featured[0]['title']); ?></h3>
           <p><i class="fas fa-user" style="margin-right:0.4rem;"></i><?php echo htmlspecialchars($featured[0]['artist_name']); ?>
              <?php if ($featured[0]['medium']): ?>&nbsp;&middot;&nbsp;<?php echo htmlspecialchars($featured[0]['medium']); ?><?php endif; ?>
@@ -164,7 +165,7 @@ require_once __DIR__ . '/public/header.php';
         <span class="count">(<?php echo $stats['total_artworks'] ?? 0; ?>)</span>
       </a>
       <?php foreach ($categories as $cat): ?>
-      <a href="public/discover.php?category=<?php echo $cat['category_id']; ?>" class="vp-cat-pill">
+      <a href="public/discover.php?category=<?php echo urlencode($cat['category_name']); ?>" class="vp-cat-pill">
         <i class="fas fa-tag"></i> <?php echo htmlspecialchars($cat['category_name']); ?>
         <span class="count">(<?php echo $cat['artwork_count']; ?>)</span>
       </a>
@@ -198,7 +199,7 @@ require_once __DIR__ . '/public/header.php';
           <?php else: ?>
             <div class="vp-artwork-thumb-placeholder"><i class="fas fa-image"></i></div>
           <?php endif; ?>
-          <?php if ($aw['is_featured']): ?>
+          <?php if (!empty($aw['is_featured'])): ?>
             <span class="vp-artwork-badge"><i class="fas fa-star" style="margin-right:0.2rem;"></i>Featured</span>
           <?php endif; ?>
           <div class="vp-artwork-overlay">
@@ -235,45 +236,60 @@ require_once __DIR__ . '/public/header.php';
 </section>
 
 <!-- ═══════════════════════════════════════════════════════
-     FEATURED ARTISTS
+     ARTIST OF THE MONTH
 ═══════════════════════════════════════════════════════ -->
-<?php if (!empty($artists)): ?>
-<section class="vp-section vp-section-parchment" aria-labelledby="artistsHeading">
+<?php if ($artistOfMonth): ?>
+<section class="vp-section" aria-labelledby="aotmHeading">
   <div class="container">
     <div class="vp-section-header reveal">
       <div class="vp-section-title-wrap">
-        <div class="vp-section-eyebrow">Our Community</div>
-        <h2 class="vp-section-title" id="artistsHeading">Featured Artists</h2>
+        <div class="vp-section-eyebrow">Spotlight</div>
+        <h2 class="vp-section-title" id="aotmHeading">Artist of the Month</h2>
       </div>
       <a href="public/artists.php" class="btn btn-outline-brown btn-sm">Meet All Artists</a>
     </div>
-    <div class="vp-grid-4">
-      <?php foreach ($artists as $ar): ?>
-      <div class="vp-artist-card reveal">
-        <!-- Stretched invisible link covers the whole card (z-index:1) -->
-        <a class="vp-artist-card-link" href="public/artist.php?id=<?php echo $ar['artist_id']; ?>" aria-label="View <?php echo htmlspecialchars($ar['name']); ?>"></a>
-        <div class="vp-artist-cover"></div>
-        <div class="vp-artist-avatar">
-          <?php if ($ar['profile_image']): ?>
-            <img src="<?php echo BASE_URL . htmlspecialchars($ar['profile_image']); ?>" alt="<?php echo htmlspecialchars($ar['name']); ?>">
-          <?php else: ?>
-            <?php echo mb_strtoupper(mb_substr($ar['name'],0,1)); ?>
+
+    <div class="reveal" style="max-width:820px;margin:0 auto;">
+      <div class="aotm-card" style="display:flex;gap:2.5rem;align-items:center;background:var(--warm-white);border:1px solid var(--border);border-radius:1.25rem;padding:2.5rem;box-shadow:0 8px 32px rgba(61,43,31,0.10);">
+
+        <!-- Avatar -->
+        <div class="aotm-avatar" style="flex-shrink:0;">
+          <?php $aotm = $artistOfMonth; ?>
+          <div style="width:140px;height:140px;border-radius:50%;border:4px solid var(--gold);overflow:hidden;background:linear-gradient(135deg,var(--wood-dark),var(--wood-medium));display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:3rem;color:#fff;box-shadow:0 4px 20px rgba(61,43,31,0.22);">
+            <?php if ($aotm['profile_image']): ?>
+              <img src="<?php echo BASE_URL . htmlspecialchars($aotm['profile_image']); ?>"
+                   alt="<?php echo htmlspecialchars($aotm['name']); ?>"
+                   onerror="this.style.display='none';"
+                   style="width:100%;height:100%;object-fit:cover;">
+            <?php else: ?>
+              <?php echo strtoupper(substr($aotm['name'],0,1)); ?>
+            <?php endif; ?>
+          </div>
+        </div>
+
+        <!-- Info -->
+        <div class="aotm-info" style="flex:1;min-width:0;">
+          <div style="display:inline-flex;align-items:center;gap:0.4rem;font-family:'Cinzel',serif;font-size:0.65rem;letter-spacing:2px;color:var(--gold-dark);background:rgba(200,161,101,0.12);border:1px solid rgba(200,161,101,0.35);padding:0.28rem 0.85rem;border-radius:2rem;margin-bottom:0.75rem;">
+            <i class="fas fa-star"></i> ARTIST OF THE MONTH
+          </div>
+          <h3 style="font-family:'Playfair Display',serif;font-size:1.7rem;font-weight:700;color:var(--text-dark);margin:0 0 0.2rem;line-height:1.2;"><?php echo htmlspecialchars($aotm['name']); ?></h3>
+          <?php if ($aotm['specialization']): ?>
+            <div style="font-family:'Cinzel',serif;font-size:0.72rem;letter-spacing:0.8px;color:var(--gold-dark);margin-bottom:0.75rem;"><?php echo htmlspecialchars($aotm['specialization']); ?></div>
           <?php endif; ?>
+          <?php if ($aotm['biography']): ?>
+            <p style="font-size:0.88rem;color:var(--text-medium);line-height:1.7;margin-bottom:1rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;"><?php echo htmlspecialchars($aotm['biography']); ?></p>
+          <?php endif; ?>
+          <div class="aotm-meta" style="display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;">
+            <span style="font-size:0.82rem;color:var(--text-muted);"><i class="fas fa-image fa-xs" style="color:var(--gold);margin-right:0.3rem;"></i><?php echo $aotm['number_of_artworks'] ?? 0; ?> Artwork<?php echo ($aotm['number_of_artworks'] ?? 0) != 1 ? 's' : ''; ?></span>
+            <?php if ($aotm['years_experience']): ?>
+              <span style="font-size:0.82rem;color:var(--text-muted);"><i class="fas fa-clock fa-xs" style="color:var(--gold);margin-right:0.3rem;"></i><?php echo htmlspecialchars($aotm['years_experience']); ?> yrs experience</span>
+            <?php endif; ?>
+            <a href="public/artist.php?id=<?php echo $aotm['artist_id']; ?>" class="btn btn-gold btn-sm" style="margin-left:auto;">
+              <i class="fas fa-user"></i> View Profile
+            </a>
+          </div>
         </div>
-        <div class="vp-artist-name"><?php echo htmlspecialchars($ar['name']); ?></div>
-        <?php if ($ar['specialization']): ?>
-        <div class="vp-artist-spec"><?php echo htmlspecialchars($ar['specialization']); ?></div>
-        <?php endif; ?>
-        <div class="vp-artist-count"><i class="fas fa-image fa-xs" style="margin-right:0.3rem;color:var(--gold);"></i><?php echo $ar['number_of_artworks'] ?? 0; ?> Artworks</div>
-        <?php if ($ar['facebook_url'] || $ar['instagram_url']): ?>
-        <!-- Social links sit above the stretched link via z-index:3 -->
-        <div class="vp-artist-socials">
-          <?php if ($ar['facebook_url']): ?><a href="<?php echo htmlspecialchars($ar['facebook_url']); ?>" target="_blank" rel="noopener" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a><?php endif; ?>
-          <?php if ($ar['instagram_url']): ?><a href="<?php echo htmlspecialchars($ar['instagram_url']); ?>" target="_blank" rel="noopener" aria-label="Instagram"><i class="fab fa-instagram"></i></a><?php endif; ?>
-        </div>
-        <?php endif; ?>
       </div>
-      <?php endforeach; ?>
     </div>
   </div>
 </section>

@@ -28,19 +28,43 @@ define('APP_URL',   rtrim($_detected_base_url, '/'));
 define('BASE_URL',  $_detected_base_url);
 define('ADMIN_URL', $_detected_base_url . 'manage/');  
 
+// Secrets: environment variables (Vercel) override config/secrets.php
+// (gitignored; upload it to Hostinger by hand). See config/secrets.example.php.
+if (!function_exists('app_secret')) {
+    function app_secret($key, $default = '') {
+        static $file = null;
+        if ($file === null) {
+            $path = __DIR__ . '/secrets.php';
+            $file = file_exists($path) ? (array) require $path : [];
+        }
+        $env = getenv($key);
+        if ($env !== false && $env !== '') return $env;
+        return array_key_exists($key, $file) ? $file[$key] : $default;
+    }
+}
 // Database
-if ($_detected_host === 'localhost' || strpos($_detected_host, '127.0.0.1') !== false) {
+// Local = localhost, 127.0.0.1, or a private LAN IP (e.g. 192.168.x.x when
+// testing from a phone on the same Wi-Fi). Port is ignored.
+$_host_only = strtolower(preg_replace('/:\d+$/', '', $_detected_host));
+$_is_local  = $_host_only === 'localhost'
+    || $_host_only === '127.0.0.1'
+    || (filter_var($_host_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+        && !filter_var($_host_only, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE));
+
+if ($_is_local && getenv('DB_HOST') === false) {
     // Local XAMPP
     define('DB_HOST', 'localhost');
+    define('DB_PORT', '3306');
     define('DB_USER', 'root');
     define('DB_PASS', '');
     define('DB_NAME', 'cultural_platform');
 } else {
-    // Hostinger
-    define('DB_HOST', 'localhost');
-    define('DB_USER', 'u324357569_lakbay_sining');
-    define('DB_PASS', 'Lakb5ySin1ngDB_2026!');
-    define('DB_NAME', 'u324357569_lakbay_sining');
+    // Live (Hostinger / Vercel) — values come from secrets.php or env vars
+    define('DB_HOST', app_secret('DB_HOST', 'localhost'));
+    define('DB_PORT', app_secret('DB_PORT', '3306'));
+    define('DB_USER', app_secret('DB_USER'));
+    define('DB_PASS', app_secret('DB_PASS'));
+    define('DB_NAME', app_secret('DB_NAME'));
 }
 
 define('DB_CHARSET', 'utf8mb4');
@@ -67,7 +91,7 @@ define('PASSWORD_MIN_LENGTH', 8);
 
 // Recovery — secret key for the emergency /recover.php page
 // Change this to something only YOU know before deploying!
-define('RECOVERY_KEY', 'LakbaySining@2026#RecoverAdmin');
+define('RECOVERY_KEY', app_secret('RECOVERY_KEY'));
 
 // User Roles
 define('ROLE_SUPER_ADMIN', 'Super Administrator');

@@ -35,14 +35,29 @@ if (!isset($_noTrack)) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#3D2B1F">
 <!-- Prevent font-size flash: apply saved preference before first paint -->
 <script>!function(){var s=localStorage.getItem('ls_fontSize');document.documentElement.setAttribute('data-fs',s&&['normal','large','xlarge'].indexOf(s)!==-1?s:'normal')}();</script>
 <title><?php echo isset($pageTitle) ? htmlspecialchars($pageTitle).' — ' : ''; ?>Lakbay Sining Cultural Art Hub</title>
-<meta name="description" content="Discover the artworks and cultural heritage of San Juan, Batangas. A free public platform showcasing local artists.">
+<meta name="description" content="<?php echo isset($ogDescription) ? htmlspecialchars($ogDescription) : 'Discover the artworks and cultural heritage of San Juan, Batangas. A free public platform showcasing local artists.'; ?>">
+<?php if (isset($ogImage)): ?>
+<meta property="og:type"        content="website" />
+<meta property="og:site_name"   content="Lakbay Sining Cultural Art Hub" />
+<meta property="og:url"         content="<?php echo htmlspecialchars($ogUrl ?? ''); ?>" />
+<meta property="og:title"       content="<?php echo htmlspecialchars($ogTitle ?? ''); ?>" />
+<meta property="og:description" content="<?php echo htmlspecialchars($ogDescription ?? ''); ?>" />
+<meta property="og:image"       content="<?php echo htmlspecialchars($ogImage); ?>" />
+<meta property="og:image:width"  content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card"        content="summary_large_image" />
+<meta name="twitter:title"       content="<?php echo htmlspecialchars($ogTitle ?? ''); ?>" />
+<meta name="twitter:description" content="<?php echo htmlspecialchars($ogDescription ?? ''); ?>" />
+<meta name="twitter:image"       content="<?php echo htmlspecialchars($ogImage); ?>" />
+<?php endif; ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Dancing+Script:wght@600;700&family=Lato:wght@300;400;700&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
-<link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/visitor.css">
+<link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/visitor.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/visitor.css'); ?>">
 <style>
   .vp-nav { background: rgba(61,43,31,0.92) !important; }
   .vp-nav.scrolled { background: rgba(61,43,31,0.97) !important; }
@@ -240,6 +255,66 @@ if (!isset($_noTrack)) {
     color: rgba(255,255,255,0.85) !important;
   }
 
+  /* 12 — Phones: logo, portal/login button and hamburger never overlap */
+  @media (max-width: 768px) {
+    .vp-logo { flex: 1 1 auto !important; min-width: 0 !important; overflow: hidden !important; }
+    .vp-logo-text { min-width: 0; overflow: hidden; }
+    .vp-logo-text strong { overflow: hidden !important; text-overflow: ellipsis; }
+    .vp-portal-badge { padding: 0.4rem 0.75rem; font-size: 0.75rem; white-space: nowrap; }
+    .vp-login-btn { white-space: nowrap; }
+  }
+  @media (max-width: 480px) {
+    /* Portal badge becomes a round icon (full link is also in the ☰ menu) */
+    .vp-portal-badge { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+    .vp-portal-badge span { display: none; }
+    .vp-login-btn { padding: 0.42rem 0.75rem; }
+    .vp-login-caret { display: none; }
+  }
+
+  /* 13 — Normal text size on phones (the A A A buttons still enlarge it) */
+  @media (max-width: 768px) {
+    html[data-fs="normal"] { font-size: 15px; }
+    html[data-fs="large"]  { font-size: 17px; }
+    html[data-fs="xlarge"] { font-size: 19px; }
+  }
+
+  /* 14 — Text-size widget: small round button on phones, tap to open */
+  @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) {
+    .fs-widget { right: 0.75rem; padding: 0.25rem; opacity: 0.92; }
+    .fs-lbl { cursor: pointer; width: 40px; height: 40px; justify-content: center;
+              padding: 0; margin: 0; border-right: none; font-size: 0.95rem; color: #E8C98A; }
+    .fs-lbl .fs-lbl-text { display: none; }
+    .fs-widget .fs-btn { display: none; }
+    .fs-widget.open { opacity: 1; }
+    .fs-widget.open .fs-lbl { border-right: 1px solid rgba(200,161,101,0.2); margin-right: 0.25rem; }
+    .fs-widget.open .fs-btn { display: flex; }
+    .fs-s { width: 38px; height: 38px; }
+    .fs-m { width: 40px; height: 40px; }
+    .fs-l { font-size: 1.35rem; width: 42px; height: 42px; }
+  }
+
+  /* 15 — Artist of the Month card stacks on phones */
+  @media (max-width: 600px) {
+    .aotm-card { flex-direction: column; text-align: center; gap: 1.25rem !important; padding: 1.5rem 1.25rem !important; }
+    .aotm-avatar > div { width: 120px !important; height: 120px !important; }
+    .aotm-info { width: 100%; }
+    .aotm-info h3 { font-size: 1.4rem !important; }
+    .aotm-meta { justify-content: center; }
+    .aotm-meta .btn { margin-left: 0 !important; width: 100%; justify-content: center; }
+  }
+
+  /* 16 — Filter bars (Discover, etc.): tidy 2-column grid on phones */
+  @media (max-width: 600px) {
+    .vp-filter-bar { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.6rem !important; padding: 1rem !important; }
+    .vp-filter-label { grid-column: 1 / -1; }
+    .vp-filter-select { width: 100%; min-width: 0; padding: 0.6rem 0.7rem; text-overflow: ellipsis; }
+    .vp-filter-search { grid-column: 1 / -1; min-width: 0; }
+    .vp-filter-search input { font-size: 16px; } /* 16px stops phones from zooming in on tap */
+    .vp-filter-bar > .btn { grid-column: 1 / -1; justify-content: center; }
+    /* an odd select out (e.g. Sort when there are 3) spans the full row */
+    .vp-filter-bar .vp-filter-select:nth-of-type(3) { grid-column: 1 / -1; }
+  }
+
   /* 11 — Hero slide overlay: width/height as Android fallback */
   .vp-hero-slides,
   .vp-hero-slide,
@@ -254,7 +329,7 @@ if (!isset($_noTrack)) {
 
 <!-- ══ Font Size Accessibility Widget ══════════════════════ -->
 <div class="fs-widget" id="fsSizeWidget" role="group" aria-label="Adjust text size">
-  <span class="fs-lbl"><i class="fas fa-text-height"></i><span class="fs-lbl-text"> Text</span></span>
+  <span class="fs-lbl" role="button" tabindex="0" aria-label="Text size"><i class="fas fa-text-height"></i><span class="fs-lbl-text"> View Size</span></span>
   <button class="fs-btn fs-s" data-size="normal"  aria-label="Normal text size"      title="Normal">A</button>
   <button class="fs-btn fs-m" data-size="large"   aria-label="Large text size"       title="Large">A</button>
   <button class="fs-btn fs-l" data-size="xlarge"  aria-label="Extra large text size" title="Extra Large">A</button>
@@ -320,7 +395,7 @@ if (!isset($_noTrack)) {
           <span><?php echo htmlspecialchars(explode(' ', $_navName)[0]); ?>'s Portal</span>
         </a>
       <?php elseif ($_navRole === 'Super Administrator'): ?>
-        <a href="<?php echo BASE_URL; ?>manage/dashboard.php" class="vp-portal-badge vp-portal-badge--admin">
+        <a href="<?php echo BASE_URL; ?>manage/dashboard.php?return=last" class="vp-portal-badge vp-portal-badge--admin">
           <i class="fas fa-shield-halved"></i>
           <span>Admin Panel</span>
         </a>
@@ -363,20 +438,20 @@ if (!isset($_noTrack)) {
 <!-- Mobile Menu -->
 <div class="vp-mobile-menu" id="vpMobileMenu" role="dialog" aria-label="Mobile navigation">
   <button class="vp-mobile-close" id="vpMobileClose" aria-label="Close menu"><i class="fas fa-xmark"></i></button>
-  <a href="<?php echo BASE_URL; ?>">Home</a>
-  <a href="<?php echo BASE_URL; ?>public/discover.php">Discover Artworks</a>
-  <a href="<?php echo BASE_URL; ?>public/gallery.php">Virtual Gallery</a>
-  <a href="<?php echo BASE_URL; ?>public/artists.php">Local Artists</a>
-  <a href="<?php echo BASE_URL; ?>public/events.php">Cultural Events</a>
-  <a href="<?php echo BASE_URL; ?>public/announcements.php">News &amp; Announcements</a>
-  <a href="<?php echo BASE_URL; ?>public/search.php">Search</a>
+  <a href="<?php echo BASE_URL; ?>"                              class="<?php echo $currentPage==='index.php'?'active':''; ?>">Home</a>
+  <a href="<?php echo BASE_URL; ?>public/discover.php"           class="<?php echo $currentPage==='discover.php'?'active':''; ?>">Discover</a>
+  <a href="<?php echo BASE_URL; ?>public/gallery.php"            class="<?php echo $currentPage==='gallery.php'?'active':''; ?>">Gallery</a>
+  <a href="<?php echo BASE_URL; ?>public/artists.php"            class="<?php echo $currentPage==='artists.php'?'active':''; ?>">Artists</a>
+  <a href="<?php echo BASE_URL; ?>public/events.php"             class="<?php echo $currentPage==='events.php'?'active':''; ?>">Events</a>
+  <a href="<?php echo BASE_URL; ?>public/announcements.php"      class="<?php echo $currentPage==='announcements.php'?'active':''; ?>">News</a>
+  <a href="<?php echo BASE_URL; ?>public/search.php"             class="<?php echo $currentPage==='search.php'?'active':''; ?>">Search</a>
   <div style="margin-top:auto;padding-top:1rem;border-top:1px solid rgba(200,161,101,0.2);display:flex;flex-direction:column;gap:0.5rem;">
     <?php if ($_navRole === 'Artist'): ?>
       <a href="<?php echo BASE_URL; ?>artist/dashboard.php" style="color:var(--gold-light);font-size:0.85rem;font-weight:700;">
         <i class="fas fa-palette" style="margin-right:0.4rem;"></i>Go to Artist Portal
       </a>
     <?php elseif ($_navRole === 'Super Administrator'): ?>
-      <a href="<?php echo BASE_URL; ?>manage/dashboard.php" style="color:var(--gold-light);font-size:0.85rem;font-weight:700;">
+      <a href="<?php echo BASE_URL; ?>manage/dashboard.php?return=last" style="color:var(--gold-light);font-size:0.85rem;font-weight:700;">
         <i class="fas fa-shield-halved" style="margin-right:0.4rem;"></i>Go to Admin Panel
       </a>
     <?php else: ?>
@@ -710,6 +785,13 @@ if (!isset($_noTrack)) {
     buttons.forEach(function(b) {
       b.addEventListener('click', function() { applySize(b.getAttribute('data-size')); });
     });
+
+    // Mobile: the icon opens/closes the size choices; tapping elsewhere closes them
+    var lbl = widget ? widget.querySelector('.fs-lbl') : null;
+    if (lbl) {
+      lbl.addEventListener('click', function(e) { e.stopPropagation(); widget.classList.toggle('open'); });
+      document.addEventListener('click', function(e) { if (!widget.contains(e.target)) widget.classList.remove('open'); });
+    }
   })();
 
   /* ── Mobile hamburger ───────────────────────────────── */

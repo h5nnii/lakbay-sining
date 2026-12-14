@@ -12,6 +12,7 @@ class VisitorPortal extends BaseModel {
         try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN contributor_name  VARCHAR(255) DEFAULT NULL"); } catch(Exception $e){}
         try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN contributor_group VARCHAR(255) DEFAULT NULL"); } catch(Exception $e){}
         try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN added_by_admin    TINYINT(1) NOT NULL DEFAULT 0"); } catch(Exception $e){}
+        try { $this->db->exec("ALTER TABLE tbl_artists  ADD COLUMN is_artist_of_month TINYINT(1) NOT NULL DEFAULT 0"); } catch(Exception $e){}
     }
 
     // ── Artworks ────────────────────────────────────────────────────────────
@@ -27,7 +28,7 @@ class VisitorPortal extends BaseModel {
             LEFT JOIN tbl_artists art ON a.artist_id = art.artist_id
             LEFT JOIN tbl_users u ON art.user_id = u.user_id
             LEFT JOIN tbl_categories c ON a.category_id = c.category_id
-            WHERE a.status = 'Approved' AND a.is_featured = 1
+            WHERE a.status IN ('Approved','Featured') AND a.is_featured = 1
             ORDER BY a.approval_date DESC
             LIMIT ?
         ");
@@ -37,7 +38,7 @@ class VisitorPortal extends BaseModel {
 
     public function getLatestArtworks($limit = 12) {
         $stmt = $this->db->prepare("
-            SELECT a.artwork_id, a.title, a.image_url, a.medium, a.description,
+            SELECT a.artwork_id, a.title, a.image_url, a.medium, a.description, a.is_featured,
                    c.category_name,
                    u.full_name AS artist_name, art.artist_id,
                    art.profile_image AS artist_photo
@@ -45,7 +46,7 @@ class VisitorPortal extends BaseModel {
             LEFT JOIN tbl_artists art ON a.artist_id = art.artist_id
             LEFT JOIN tbl_users u ON art.user_id = u.user_id
             LEFT JOIN tbl_categories c ON a.category_id = c.category_id
-            WHERE a.status = 'Approved'
+            WHERE a.status IN ('Approved','Featured')
             ORDER BY a.created_at DESC
             LIMIT ?
         ");
@@ -54,12 +55,12 @@ class VisitorPortal extends BaseModel {
     }
 
     public function browseArtworks($filters = [], $page = 1, $perPage = 16) {
-        $where  = "WHERE a.status = 'Approved'";
+        $where  = "WHERE a.status IN ('Approved','Featured')";
         $params = [];
 
-        if (!empty($filters['category_id'])) {
-            $where   .= ' AND a.category_id = ?';
-            $params[] = (int)$filters['category_id'];
+        if (!empty($filters['category_name'])) {
+            $where   .= ' AND a.category_id IN (SELECT category_id FROM tbl_categories WHERE category_name = ?)';
+            $params[] = $filters['category_name'];
         }
         if (!empty($filters['medium'])) {
             $where   .= ' AND a.medium LIKE ?';
@@ -78,8 +79,15 @@ class VisitorPortal extends BaseModel {
             $where .= ' AND a.is_featured = 1';
         }
 
-        $order = match($filters['sort'] ?? 'newest') {
-            'featured' => 'a.is_featured DESC, a.approval_date DESC',
+        $sort = $filters['sort'] ?? 'newest';
+
+        // When sorting by "Featured", only show artworks actually marked as featured
+        if ($sort === 'featured') {
+            $where .= ' AND a.is_featured = 1';
+        }
+
+        $order = match($sort) {
+            'featured' => 'a.approval_date DESC',
             'oldest'   => 'a.created_at ASC',
             default    => 'a.created_at DESC',
         };
@@ -134,7 +142,7 @@ class VisitorPortal extends BaseModel {
             LEFT JOIN tbl_artists art ON a.artist_id = art.artist_id
             LEFT JOIN tbl_users u ON art.user_id = u.user_id
             LEFT JOIN tbl_categories c ON a.category_id = c.category_id
-            WHERE a.artwork_id = ? AND a.status = 'Approved'
+            WHERE a.artwork_id = ? AND a.status IN ('Approved','Featured')
         ");
         $stmt->execute([$artworkId]);
         return $stmt->fetch();
@@ -147,7 +155,7 @@ class VisitorPortal extends BaseModel {
             FROM tbl_artworks a
             LEFT JOIN tbl_artists art ON a.artist_id = art.artist_id
             LEFT JOIN tbl_users u ON art.user_id = u.user_id
-            WHERE a.status = 'Approved'
+            WHERE a.status IN ('Approved','Featured')
               AND a.artwork_id != ?
               AND (a.category_id = ? OR a.artist_id = ?)
             ORDER BY RAND()
@@ -163,7 +171,8 @@ class VisitorPortal extends BaseModel {
         $stmt = $this->db->prepare("
             SELECT art.artist_id, u.full_name AS name, art.biography,
                    art.specialization, art.profile_image, art.number_of_artworks,
-                   art.facebook_url, art.messenger_url, art.instagram_url
+                   art.facebook_url, art.messenger_url, art.instagram_url,
+                   u.email
             FROM tbl_artists art
             LEFT JOIN tbl_users u ON art.user_id = u.user_id
             WHERE art.verification_status = 'Verified'
@@ -192,7 +201,8 @@ class VisitorPortal extends BaseModel {
         $stmt = $this->db->prepare("
             SELECT art.artist_id, u.full_name AS name, art.biography,
                    art.specialization, art.profile_image, art.number_of_artworks,
-                   art.facebook_url, art.messenger_url, art.instagram_url, art.awards
+                   art.facebook_url, art.messenger_url, art.instagram_url, art.awards,
+                   u.email
             FROM tbl_artists art
             LEFT JOIN tbl_users u ON art.user_id = u.user_id
             $where
@@ -222,6 +232,21 @@ class VisitorPortal extends BaseModel {
         return $stmt->fetch();
     }
 
+    public function getArtistOfMonth() {
+        $stmt = $this->db->prepare("
+            SELECT art.artist_id, u.full_name AS name, art.biography,
+                   art.specialization, art.profile_image, art.number_of_artworks,
+                   art.facebook_url, art.messenger_url, art.instagram_url,
+                   art.awards, art.years_experience, u.email
+            FROM tbl_artists art
+            LEFT JOIN tbl_users u ON art.user_id = u.user_id
+            WHERE art.is_artist_of_month = 1 AND art.verification_status = 'Verified'
+            LIMIT 1
+        ");
+        $stmt->execute();
+        return $stmt->fetch();
+    }
+
     public function getArtistArtworks($artistId, $limit = 20) {
         $stmt = $this->db->prepare("
             SELECT a.artwork_id, a.title, a.image_url, a.medium, a.is_featured,
@@ -240,11 +265,11 @@ class VisitorPortal extends BaseModel {
 
     public function getCategories() {
         $stmt = $this->db->prepare("
-            SELECT c.category_id, c.category_name,
+            SELECT c.category_name,
                    COUNT(a.artwork_id) AS artwork_count
             FROM tbl_categories c
             LEFT JOIN tbl_artworks a ON c.category_id = a.category_id AND a.status = 'Approved'
-            GROUP BY c.category_id, c.category_name
+            GROUP BY c.category_name
             HAVING artwork_count > 0
             ORDER BY artwork_count DESC
         ");

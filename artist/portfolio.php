@@ -20,13 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
         : ['type'=>'error','text'=>'Could not delete artwork. It may already be approved or featured.'];
 }
 
-$data       = $portal->getArtistArtworks($artistId, $filterStatus, $search, $filterCat, $page, 12, true);
+$data       = $portal->getArtistArtworks($artistId, $filterStatus, $search, $filterCat, $page, 12, $filterStatus !== 'Rejected');
 $artworks   = $data['artworks'];
 $totalPages = $data['pages'];
 $totalCount = $data['total'];
 $categories = $portal->getArtworkCategories();
 
-$statuses = ['All','Pending','Approved','Featured'];
+$statuses = ['All','Pending','Approved','Featured','Rejected'];
 ?>
 
 <div class="ap-page-header">
@@ -82,7 +82,7 @@ $statuses = ['All','Pending','Approved','Featured'];
     <div class="ap-portfolio-grid">
         <?php foreach ($artworks as $aw):
             $s = $aw['status'];
-            $badgeCls = ($s === 'Approved' || $s === 'Featured') ? 'badge-approved' : ($s === 'Pending' ? 'badge-pending' : 'badge-featured');
+            $badgeCls = ($s === 'Approved' || $s === 'Featured') ? 'badge-approved' : ($s === 'Pending' ? 'badge-pending' : 'badge-rejected');
         ?>
         <div class="ap-artwork-card">
             <div class="ap-artwork-img">
@@ -94,7 +94,7 @@ $statuses = ['All','Pending','Approved','Featured'];
                 <div class="ap-artwork-status"><span class="badge <?php echo $badgeCls; ?>"><?php echo htmlspecialchars($s); ?></span></div>
                 <div class="ap-artwork-overlay">
                     <a href="artwork-detail.php?id=<?php echo $aw['artwork_id']; ?>" class="btn btn-white btn-sm"><i class="fas fa-eye"></i></a>
-                    <?php if ($s === 'Pending'): ?>
+                    <?php if ($s === 'Pending' || $s === 'Rejected'): ?>
                         <a href="upload-artwork.php?edit=<?php echo $aw['artwork_id']; ?>" class="btn btn-gold btn-sm"><i class="fas fa-pen"></i></a>
                         <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this artwork? This cannot be undone.')">
                             <input type="hidden" name="action" value="delete">
@@ -110,6 +110,13 @@ $statuses = ['All','Pending','Approved','Featured'];
                     <span><?php echo htmlspecialchars($aw['category_name'] ?? '—'); ?></span>
                     <span><?php echo date('M j, Y', strtotime($aw['created_at'])); ?></span>
                 </div>
+                <?php if ($s === 'Rejected' && !empty($aw['rejection_reason'])): ?>
+                    <div style="margin-top:0.45rem;font-size:0.72rem;color:#A82316;line-height:1.4;"
+                         title="<?php echo htmlspecialchars($aw['rejection_reason']); ?>">
+                        <i class="fas fa-circle-info"></i>
+                        <?php echo htmlspecialchars(mb_strimwidth(str_replace("\n", '; ', $aw['rejection_reason']), 0, 80, '…')); ?>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
         <?php endforeach; ?>

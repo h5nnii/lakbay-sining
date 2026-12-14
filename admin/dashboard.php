@@ -4,6 +4,18 @@
  * SAN JUAN Cultural Art Hub
  */
 
+// When the admin returns from the public site via the "Admin Panel" link,
+// redirect them back to the last admin page they were viewing.
+if (isset($_GET['return']) && $_GET['return'] === 'last') {
+    if (session_status() === PHP_SESSION_NONE) { session_start(); }
+    if (!empty($_SESSION['admin_last_page'])) {
+        $last = $_SESSION['admin_last_page'];
+        unset($_SESSION['admin_last_page']);
+        header('Location: ' . $last);
+        exit;
+    }
+}
+
 $pageTitle = 'Dashboard';
 require_once 'header.php';
 

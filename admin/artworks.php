@@ -40,19 +40,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
     } elseif ($action === 'reject' && $artworkId) {
-        $r = $artworkModel->rejectArtwork($artworkId);
-        $message = $r['success']
-            ? ['type' => 'warning', 'text' => 'Artwork has been rejected.']
-            : ['type' => 'danger',  'text' => 'Failed to reject artwork.'];
+        $reasons = array_filter(array_map('trim', (array)($_POST['reject_reasons'] ?? [])));
+        $notes   = trim($_POST['reject_notes'] ?? '');
+        if ($notes !== '') $reasons[] = $notes;
+        $reason  = implode("\n", $reasons);
+
+        if ($reason === '') {
+            $r = ['success' => false];
+            $message = ['type' => 'danger', 'text' => 'Please provide a reason for rejecting the artwork.'];
+        } else {
+            $r = $artworkModel->rejectArtwork($artworkId, $reason);
+            $message = $r['success']
+                ? ['type' => 'warning', 'text' => 'Artwork has been rejected.']
+                : ['type' => 'danger',  'text' => 'Failed to reject artwork.'];
+        }
         if ($r['success']) {
-            $auditLog->logAction('Rejected Artwork', 'Manage Artworks', 'Artwork ID: ' . $artworkId);
+            $auditLog->logAction('Rejected Artwork', 'Manage Artworks', 'Artwork ID: ' . $artworkId . ' — Reason: ' . str_replace("\n", '; ', $reason));
             // Notify artist
             try {
                 $db = getDB();
                 $row = $db->prepare("SELECT a.title, ar.user_id FROM tbl_artworks a JOIN tbl_artists ar ON a.artist_id=ar.artist_id WHERE a.artwork_id=?");
                 $row->execute([$artworkId]);
                 $aw = $row->fetch();
-                if ($aw) ArtistPortal::createNotification($aw['user_id'], 'Artwork Rejected', 'Your artwork "'.htmlspecialchars($aw['title']).'" was not approved. Please review and resubmit.', 'artwork_rejected', $artworkId);
+                if ($aw) ArtistPortal::createNotification($aw['user_id'], 'Artwork Rejected', 'Your artwork "'.htmlspecialchars($aw['title']).'" was not approved. Reason: '.htmlspecialchars(str_replace("\n", '; ', $reason)).'. Please review and resubmit.', 'artwork_rejected', $artworkId);
             } catch (Exception $e) {}
         }
 
@@ -98,6 +108,7 @@ $totalPages = $pagination['total_pages'] ?? 1;
     </div>
     <div class="page-actions">
         <a href="add-artwork.php" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add Artwork</a>
+        <a href="qr-labels.php?all=1" target="_blank" class="btn btn-gold btn-sm" title="Printable QR labels for every published artwork"><i class="fas fa-qrcode"></i> Print All QR Labels</a>
         <a href="artworks.php" class="btn btn-secondary btn-sm"><i class="fas fa-rotate-right"></i> Refresh</a>
     </div>
 </div>
@@ -178,6 +189,7 @@ $totalPages = $pagination['total_pages'] ?? 1;
                             : ($art['artist_name'] ?? 'Unknown Artist');
                         $groupLabel  = $isCommunity && !empty($art['contributor_group'])
                             ? $art['contributor_group'] : '';
+                        $isResubmitted = $art['status'] === 'Pending' && !empty($art['resubmitted_at']);
                         $artJson = json_encode([
                             'id'             => $art['artwork_id'],
                             'title'          => $art['title'],
@@ -189,6 +201,9 @@ $totalPages = $pagination['total_pages'] ?? 1;
                             'date'           => date('F j, Y', strtotime($art['upload_date'] ?? 'now')),
                             'description'    => $art['description'] ?? '',
                             'image'          => !empty($art['image_url']) ? BASE_URL . ltrim($art['image_url'], '/') : '',
+                            'reject_reason'  => $art['rejection_reason'] ?? '',
+                            'resubmitted'    => $isResubmitted,
+                            'resubmitted_on' => $isResubmitted ? date('M j, Y g:i A', strtotime($art['resubmitted_at'])) : '',
                         ]);
                         ?>
                         <div class="artwork-image"
@@ -220,6 +235,12 @@ $totalPages = $pagination['total_pages'] ?? 1;
                                     else                         echo '<i class="fas fa-xmark"></i> Rejected';
                                 ?>
                             </span>
+                            <?php if ($isResubmitted): ?>
+                                <span class="badge" style="font-size:0.68rem;background:rgba(41,128,185,.15);color:#1F6391;margin-left:.25rem;"
+                                      title="Resubmitted on <?php echo htmlspecialchars(date('M j, Y g:i A', strtotime($art['resubmitted_at']))); ?>">
+                                    <i class="fas fa-rotate"></i> Resubmitted
+                                </span>
+                            <?php endif; ?>
                         </div>
 
                         <div class="artwork-info">
@@ -242,6 +263,21 @@ $totalPages = $pagination['total_pages'] ?? 1;
                                 &nbsp;&middot;&nbsp;
                                 <?php echo date('M j, Y', strtotime($art['upload_date'] ?? 'now')); ?>
                             </div>
+                            <?php if ($isResubmitted && !empty($art['rejection_reason'])): ?>
+                                <div class="text-xs" style="margin-top:.35rem;color:#1F6391;line-height:1.4;"
+                                     title="<?php echo htmlspecialchars($art['rejection_reason']); ?>">
+                                    <i class="fas fa-clock-rotate-left"></i> Was rejected for:
+                                    <?php echo htmlspecialchars(mb_strimwidth(str_replace("
+", '; ', $art['rejection_reason']), 0, 60, '…')); ?>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($art['status'] === 'Rejected' && !empty($art['rejection_reason'])): ?>
+                                <div class="text-xs" style="margin-top:.35rem;color:var(--danger);line-height:1.4;"
+                                     title="<?php echo htmlspecialchars($art['rejection_reason']); ?>">
+                                    <i class="fas fa-circle-info"></i>
+                                    <?php echo htmlspecialchars(mb_strimwidth(str_replace("\n", '; ', $art['rejection_reason']), 0, 70, '…')); ?>
+                                </div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="artwork-actions">
@@ -253,19 +289,27 @@ $totalPages = $pagination['total_pages'] ?? 1;
                                         onclick="artAction(<?php echo $art['artwork_id']; ?>, 'approve')"
                                         title="Approve"><i class="fas fa-check"></i></button>
                                 <button class="btn btn-sm btn-danger btn-icon"
-                                        onclick="artAction(<?php echo $art['artwork_id']; ?>, 'reject')"
+                                        onclick="artAction(<?php echo $art['artwork_id']; ?>, 'reject', <?php echo htmlspecialchars(json_encode($art['title']), ENT_QUOTES); ?>)"
                                         title="Reject"><i class="fas fa-xmark"></i></button>
                             <?php endif; ?>
-                            <?php if ($art['status'] !== 'Featured'): ?>
+                            <?php if ($art['status'] === 'Approved'): ?>
                                 <button class="btn btn-sm btn-gold btn-icon"
                                         onclick="artAction(<?php echo $art['artwork_id']; ?>, 'feature')"
                                         title="Feature"><i class="fas fa-star"></i></button>
                             <?php endif; ?>
+                            <?php if ($art['status'] === 'Approved' || $art['status'] === 'Featured'): ?>
+                            <a href="qr-labels.php?id=<?php echo $art['artwork_id']; ?>" target="_blank"
+                               class="btn btn-sm btn-secondary btn-icon" title="QR Code Label">
+                                <i class="fas fa-qrcode"></i>
+                            </a>
+                            <?php endif; ?>
+                            <?php if ($art['status'] !== 'Rejected'): ?>
                             <a href="artwork-authenticity.php?id=<?php echo $art['artwork_id']; ?>"
                                class="btn btn-sm btn-secondary btn-icon"
                                title="Authenticity Record">
                                 <i class="fas fa-file-shield"></i>
                             </a>
+                            <?php endif; ?>
                             <button class="btn btn-sm btn-danger btn-icon"
                                     onclick="artAction(<?php echo $art['artwork_id']; ?>, 'delete')"
                                     title="Delete"
@@ -303,7 +347,7 @@ $totalPages = $pagination['total_pages'] ?? 1;
 </div>
 
 <!-- ══ Artwork Review Modal ══════════════════════════════════════ -->
-<div id="reviewModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.65);overflow-y:auto;padding:1.5rem 1rem;">
+<div id="reviewModal" class="aw-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.65);overflow-y:auto;padding:1.5rem 1rem;">
   <div style="background:#fff;max-width:860px;margin:0 auto;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.35);overflow:hidden;">
 
     <!-- Header -->
@@ -316,18 +360,18 @@ $totalPages = $pagination['total_pages'] ?? 1;
     </div>
 
     <!-- Body: two columns -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
+    <div class="rm-body" style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
 
       <!-- Left: full image -->
-      <div style="background:#111;display:flex;align-items:center;justify-content:center;min-height:320px;max-height:520px;overflow:hidden;">
-        <img id="rm-img" src="" alt="" style="width:100%;height:100%;object-fit:contain;max-height:520px;">
+      <div class="rm-media" style="background:#111;display:flex;align-items:center;justify-content:center;min-height:320px;max-height:520px;overflow:hidden;">
+        <img id="rm-img" class="rm-img" src="" alt="" style="width:100%;height:100%;object-fit:contain;max-height:520px;">
         <div id="rm-no-img" style="display:none;text-align:center;color:rgba(255,255,255,.3);padding:2rem;">
           <i class="fas fa-image" style="font-size:3rem;display:block;margin-bottom:.5rem;"></i>No image
         </div>
       </div>
 
       <!-- Right: details -->
-      <div style="padding:1.4rem;display:flex;flex-direction:column;gap:.85rem;overflow-y:auto;max-height:520px;">
+      <div class="rm-details" style="padding:1.4rem;display:flex;flex-direction:column;gap:.85rem;overflow-y:auto;max-height:520px;">
 
         <!-- Status badge -->
         <div id="rm-status-wrap"></div>
@@ -337,7 +381,7 @@ $totalPages = $pagination['total_pages'] ?? 1;
           <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:#8B7B6A;margin-bottom:.2rem;">Artist</div>
           <div id="rm-artist" style="font-weight:600;color:#2C3451;font-size:.95rem;"></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
+        <div class="rm-meta" style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
           <div>
             <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:#8B7B6A;margin-bottom:.2rem;">Category</div>
             <div id="rm-category" style="font-size:.85rem;color:#333;"></div>
@@ -354,8 +398,14 @@ $totalPages = $pagination['total_pages'] ?? 1;
           <div id="rm-desc" style="font-size:.83rem;color:#444;line-height:1.65;background:#F8F5F1;border-radius:8px;padding:.75rem 1rem;max-height:140px;overflow-y:auto;"></div>
         </div>
 
+        <!-- Rejection reason (shown for rejected artworks) -->
+        <div id="rm-reason-wrap" style="display:none;">
+          <div id="rm-reason-lbl" style="font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:#8B7B6A;margin-bottom:.35rem;">Rejection Reason</div>
+          <div id="rm-reason" style="font-size:.83rem;color:#58151C;line-height:1.65;background:#F8D7DA;border-radius:8px;padding:.75rem 1rem;white-space:pre-line;"></div>
+        </div>
+
         <!-- Action buttons -->
-        <div id="rm-actions" style="display:flex;gap:.6rem;margin-top:auto;flex-wrap:wrap;"></div>
+        <div id="rm-actions" class="rm-actions" style="display:flex;gap:.6rem;margin-top:auto;flex-wrap:wrap;"></div>
       </div>
     </div>
   </div>
@@ -371,6 +421,46 @@ $totalPages = $pagination['total_pages'] ?? 1;
   opacity:0;transition:opacity .2s;letter-spacing:.03em;
 }
 .artwork-image:hover .artwork-image-overlay { opacity:1; }
+
+/* ── Responsive: tablets & phones ───────────────────────────── */
+@media (max-width: 768px) {
+  /* Review modal: stack image above details */
+  .rm-body    { grid-template-columns: 1fr !important; }
+  .rm-media   { min-height: 220px !important; max-height: 45vh !important; }
+  .rm-img     { max-height: 45vh !important; }
+  .rm-details { max-height: none !important; overflow: visible !important; padding: 1.1rem !important; }
+  .rm-actions { margin-top: .5rem !important; }
+
+  /* Status tabs: one swipeable row instead of wrapping */
+  .tab-nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .tab-nav::-webkit-scrollbar { display: none; }
+  .tab-btn { flex-shrink: 0; padding: .6rem .9rem; white-space: nowrap; }
+
+  /* Header buttons go below the title */
+  .page-header { flex-direction: column; align-items: flex-start; gap: .75rem; }
+
+  .rj-box { margin: 1rem auto !important; }
+}
+
+@media (max-width: 480px) {
+  /* Two artwork cards per row on phones */
+  .artworks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .artwork-info  { padding: .6rem .7rem; }
+  .artwork-title { font-size: .85rem; }
+  .artwork-actions { padding: .5rem .6rem; gap: .3rem; }
+  .artwork-actions .btn-icon { min-width: 36px; min-height: 36px; width: 36px; height: 36px; padding: 0; justify-content: center; }
+
+  /* Modals use nearly the full screen */
+  .aw-modal { padding: .5rem !important; }
+  .rm-meta  { grid-template-columns: 1fr !important; }
+  .rj-buttons { flex-direction: column-reverse; }
+  .rj-buttons .btn { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 360px) {
+  /* Very small phones: one card per row */
+  .artworks-grid { grid-template-columns: 1fr; }
+}
 </style>
 
 <form id="artActionForm" method="POST" style="display:none;">
@@ -378,8 +468,57 @@ $totalPages = $pagination['total_pages'] ?? 1;
     <input type="hidden" name="artwork_id" id="artId">
 </form>
 
+<!-- ══ Reject Reason Modal ═══════════════════════════════════════ -->
+<div id="rejectModal" class="aw-modal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);overflow-y:auto;padding:1.5rem 1rem;">
+  <form method="POST" id="rejectForm" class="rj-box" style="background:#fff;max-width:520px;margin:2rem auto;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.35);overflow:hidden;">
+    <input type="hidden" name="action" value="reject">
+    <input type="hidden" name="artwork_id" id="rejectArtId">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.4rem;background:#dc3545;color:#fff;">
+      <div>
+        <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:rgba(255,255,255,.7);margin-bottom:.15rem;">Reject Artwork</div>
+        <div id="rejectTitle" style="font-size:1.05rem;font-weight:700;"></div>
+      </div>
+      <button type="button" onclick="closeReject()" style="background:rgba(255,255,255,.2);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:1.1rem;cursor:pointer;">&times;</button>
+    </div>
+
+    <div style="padding:1.25rem 1.4rem;display:flex;flex-direction:column;gap:.9rem;">
+      <div>
+        <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:#8B7B6A;margin-bottom:.5rem;">Reason(s) for rejection</div>
+        <?php
+        $rejectReasons = [
+            'Low image quality (blurry, too dark, or low resolution)',
+            'Incomplete or unclear artwork details/description',
+            'Wrong or inappropriate category',
+            'Does not meet the cultural/heritage focus of the platform',
+            'Possible copyright or originality concern',
+            'Inappropriate or offensive content',
+            'Duplicate submission',
+        ];
+        foreach ($rejectReasons as $rr): ?>
+          <label style="display:flex;align-items:flex-start;gap:.55rem;font-size:.85rem;color:#333;padding:.3rem 0;cursor:pointer;">
+            <input type="checkbox" name="reject_reasons[]" value="<?php echo htmlspecialchars($rr); ?>" style="margin-top:.2rem;">
+            <span><?php echo htmlspecialchars($rr); ?></span>
+          </label>
+        <?php endforeach; ?>
+      </div>
+      <div>
+        <label for="rejectNotes" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:#8B7B6A;display:block;margin-bottom:.4rem;">Other reason / additional notes</label>
+        <textarea name="reject_notes" id="rejectNotes" rows="3" maxlength="1000" placeholder="Explain what the artist should fix before resubmitting…"
+                  style="width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:8px;padding:.6rem .75rem;font-size:.85rem;font-family:inherit;resize:vertical;"></textarea>
+      </div>
+      <div id="rejectError" style="display:none;font-size:.8rem;color:#dc3545;"><i class="fas fa-triangle-exclamation"></i> Please select or enter at least one reason.</div>
+      <div class="rj-buttons" style="display:flex;gap:.6rem;justify-content:flex-end;">
+        <button type="button" onclick="closeReject()" class="btn btn-secondary btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-xmark"></i> Reject Artwork</button>
+      </div>
+    </div>
+  </form>
+</div>
+
 <script>
-function artAction(id, action){
+function artAction(id, action, title){
+    if(action === 'reject'){ openReject(id, title); return; }
     const msgs = {
         approve: 'Approve this artwork?',
         reject:  'Reject this artwork?',
@@ -391,6 +530,35 @@ function artAction(id, action){
     document.getElementById('artId').value     = id;
     document.getElementById('artActionForm').submit();
 }
+
+/* ── Reject Reason Modal ──────────────────────────────────── */
+function openReject(id, title){
+    var form = document.getElementById('rejectForm');
+    form.reset();
+    document.getElementById('rejectArtId').value = id;
+    document.getElementById('rejectTitle').textContent = title || ('Artwork #' + id);
+    document.getElementById('rejectError').style.display = 'none';
+    document.getElementById('rejectModal').style.display = 'block';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeReject(){
+    document.getElementById('rejectModal').style.display = 'none';
+    document.body.style.overflow = '';
+}
+
+document.getElementById('rejectForm').addEventListener('submit', function(e){
+    var checked = this.querySelectorAll('input[name="reject_reasons[]"]:checked').length;
+    var notes   = document.getElementById('rejectNotes').value.trim();
+    if(!checked && !notes){
+        e.preventDefault();
+        document.getElementById('rejectError').style.display = 'block';
+    }
+});
+
+document.getElementById('rejectModal').addEventListener('click', function(e){
+    if(e.target === this) closeReject();
+});
 
 function filterStatus(status){
     const url = new URL(window.location.href);
@@ -425,6 +593,17 @@ function openReview(art){
     document.getElementById('rm-date').textContent = art.date;
     document.getElementById('rm-desc').textContent = art.description || '(No description provided)';
 
+    // Rejection reason
+    // Rejection reason — or, for a resubmission, the reason it was rejected before
+    var showReason = (art.status === 'Rejected' || art.resubmitted) && art.reject_reason;
+    document.getElementById('rm-reason').textContent = showReason ? art.reject_reason : '';
+    document.getElementById('rm-reason-wrap').style.display = showReason ? 'block' : 'none';
+    document.getElementById('rm-reason-lbl').textContent = art.resubmitted
+        ? 'Resubmitted ' + art.resubmitted_on + ' — previously rejected for'
+        : 'Rejection Reason';
+    document.getElementById('rm-reason').style.background = art.resubmitted ? 'rgba(41,128,185,.12)' : '#F8D7DA';
+    document.getElementById('rm-reason').style.color      = art.resubmitted ? '#1F4E70' : '#58151C';
+
     // Status badge
     var statusMap = {
         'Pending':  {bg:'#FFF3CD',color:'#856404',icon:'fa-hourglass-half',label:'Pending Review'},
@@ -433,6 +612,7 @@ function openReview(art){
         'Rejected': {bg:'#F8D7DA',color:'#58151C',icon:'fa-xmark',label:'Rejected'},
     };
     var s = statusMap[art.status] || {bg:'#eee',color:'#333',icon:'fa-circle',label:art.status};
+    if (art.resubmitted) s = {bg:'rgba(41,128,185,.15)',color:'#1F6391',icon:'fa-rotate',label:'Resubmitted — Pending Review'};
     document.getElementById('rm-status-wrap').innerHTML =
         '<span style="display:inline-flex;align-items:center;gap:.4rem;background:'+s.bg+';color:'+s.color+
         ';padding:.3rem .9rem;border-radius:20px;font-size:.75rem;font-weight:700;">'+
@@ -445,16 +625,21 @@ function openReview(art){
                 'style="flex:1;padding:.6rem;background:#198754;color:#fff;border:none;border-radius:8px;'+
                 'font-size:.85rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;">'+
                 '<i class="fas fa-check"></i> Approve</button>';
-        btns += '<button onclick="modalAction('+art.id+',\'reject\')" '+
-                'style="flex:1;padding:.6rem;background:#dc3545;color:#fff;border:none;border-radius:8px;'+
+        btns += '<button onclick="modalAction('+art.id+',\'reject\')" '+                'style="flex:1;padding:.6rem;background:#dc3545;color:#fff;border:none;border-radius:8px;'+
                 'font-size:.85rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;">'+
                 '<i class="fas fa-xmark"></i> Reject</button>';
     }
-    if(art.status !== 'Featured'){
+    if(art.status === 'Approved'){
         btns += '<button onclick="modalAction('+art.id+',\'feature\')" '+
                 'style="padding:.6rem .9rem;background:#C8A165;color:#fff;border:none;border-radius:8px;'+
                 'font-size:.85rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:.4rem;">'+
                 '<i class="fas fa-star"></i> Feature</button>';
+    }
+    if(art.status === 'Approved' || art.status === 'Featured'){
+        btns += '<a href="qr-labels.php?id='+art.id+'" target="_blank" '+
+                'style="padding:.6rem .9rem;background:#5C4033;color:#fff;border:none;border-radius:8px;text-decoration:none;'+
+                'font-size:.85rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:.4rem;">'+
+                '<i class="fas fa-qrcode"></i> QR Label</a>';
     }
     document.getElementById('rm-actions').innerHTML = btns ||
         '<span style="font-size:.8rem;color:#888;font-style:italic;">No actions available for this status.</span>';
@@ -469,8 +654,9 @@ function closeReview(){
 }
 
 function modalAction(id, action){
+    var title = document.getElementById('rm-title').textContent;
     closeReview();
-    artAction(id, action);
+    artAction(id, action, title);
 }
 
 // Close on backdrop click
@@ -480,7 +666,7 @@ document.getElementById('reviewModal').addEventListener('click', function(e){
 
 // Close on Escape key
 document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape') closeReview();
+    if(e.key === 'Escape'){ closeReview(); closeReject(); }
 });
 </script>
 

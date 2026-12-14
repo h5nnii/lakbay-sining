@@ -140,7 +140,13 @@ $canEdit = in_array($s, ['Pending','Rejected']);
                 <?php if ($s==='Rejected'): ?>
                     <div class="ap-alert error" style="margin-top:0.75rem;font-size:0.82rem;">
                         <div class="ap-alert-icon"><i class="fas fa-circle-exclamation"></i></div>
-                        <div class="ap-alert-body">This artwork was rejected. You can edit and resubmit it.</div>
+                        <div class="ap-alert-body">
+                            This artwork was rejected. You can edit and resubmit it.
+                            <?php if (!empty($artwork['rejection_reason'])): ?>
+                                <div style="margin-top:0.4rem;"><strong>Reason:</strong></div>
+                                <div style="white-space:pre-line;"><?php echo htmlspecialchars($artwork['rejection_reason']); ?></div>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 <?php elseif ($s==='Pending'): ?>
                     <div class="ap-alert warning" style="margin-top:0.75rem;font-size:0.82rem;">

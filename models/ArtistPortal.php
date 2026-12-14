@@ -189,6 +189,11 @@ class ArtistPortal {
             $fields = ['title','description','category_id','status'];
             $extra  = ['medium','dimensions','artwork_shape','dim_width','dim_height','dim_diameter','story_behind','cultural_significance','tags','location','date_created','is_draft'];
             if (!empty($data['image_url'])) $extra[] = 'image_url';
+            if (array_key_exists('resubmitted_at', $data)) {
+                // Column is normally created by the Artwork model; make sure it exists
+                try { $this->db->exec("ALTER TABLE tbl_artworks ADD COLUMN resubmitted_at DATETIME DEFAULT NULL"); } catch (Exception $e) {}
+                $extra[] = 'resubmitted_at';
+            }
 
             $set  = []; $vals = [];
             foreach (array_merge($fields, $extra) as $f) {

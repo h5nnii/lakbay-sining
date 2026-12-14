@@ -82,6 +82,51 @@ try {
     $totalExperiences = $pendingExperiences = 0;
 }
 
+/* ── QR code scans (exhibit labels → artwork page with ?src=qr) ── */
+$qrScans = 0; $qrTop = [];
+try {
+    $qrStmt = $db->prepare("SELECT COUNT(*) FROM tbl_visitor_analytics WHERE action_type = 'qr_scan' AND visit_date BETWEEN ? AND ?");
+    $qrStmt->execute([$safeFrom, $safeTo]);
+    $qrScans = (int)$qrStmt->fetchColumn();
+
+    $qrTopStmt = $db->prepare("
+        SELECT va.reference_id, COALESCE(a.title, va.page_title) AS title, COUNT(*) AS scans
+        FROM tbl_visitor_analytics va
+        LEFT JOIN tbl_artworks a ON a.artwork_id = va.reference_id
+        WHERE va.action_type = 'qr_scan' AND va.visit_date BETWEEN ? AND ?
+        GROUP BY va.reference_id, title
+        ORDER BY scans DESC
+        LIMIT 5
+    ");
+    $qrTopStmt->execute([$safeFrom, $safeTo]);
+    $qrTop = $qrTopStmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) {}
+
+/* ── Munimuni chatbot questions — anonymous log from public/chatbot.php ── */
+$cbTotal = $cbAnswered = 0; $cbTopics = []; $cbUnanswered = [];
+try {
+    $st = $db->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(answered),0) AS answered FROM tbl_chatbot_logs WHERE DATE(created_at) BETWEEN ? AND ?");
+    $st->execute([$safeFrom, $safeTo]);
+    $r = $st->fetch(PDO::FETCH_ASSOC); $cbTotal = (int)$r['total']; $cbAnswered = (int)$r['answered'];
+
+    $st = $db->prepare("SELECT intent, COUNT(*) AS cnt FROM tbl_chatbot_logs WHERE answered = 1 AND intent IS NOT NULL AND DATE(created_at) BETWEEN ? AND ? GROUP BY intent ORDER BY cnt DESC LIMIT 6");
+    $st->execute([$safeFrom, $safeTo]); $cbTopics = $st->fetchAll(PDO::FETCH_ASSOC);
+
+    $st = $db->prepare("SELECT question, MAX(created_at) AS last_at, COUNT(*) AS times FROM tbl_chatbot_logs WHERE answered = 0 AND DATE(created_at) BETWEEN ? AND ? GROUP BY question ORDER BY times DESC, last_at DESC LIMIT 8");
+    $st->execute([$safeFrom, $safeTo]); $cbUnanswered = $st->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) { /* table is created on the first chat question */ }
+$cbTopicNames = [
+    'about' => 'About Lakbay Sining', 'free' => 'Is it free?', 'location' => 'Location', 'who_made' => 'Who made it',
+    'gallery' => 'Virtual Gallery', 'discover' => 'Finding artworks', 'artists_list' => 'Artists', 'contact_artist' => 'Contact / buy from artist',
+    'events' => 'Events', 'join_event' => 'Joining events', 'experience' => 'Sharing experiences', 'news' => 'News',
+    'artist_of_month' => 'Artist of the Month', 'featured_artwork' => 'Featured artworks', 'stats' => 'Counts', 'qr' => 'QR codes',
+    'coa' => 'Authenticity / COA', 'register_artist' => 'Artist registration', 'requirements' => 'Requirements', 'verification' => 'Verification',
+    'login' => 'Login', 'forgot_password' => 'Forgot password', 'upload' => 'Uploading artworks', 'rejected' => 'Rejected artworks',
+    'edit_artwork' => 'Editing artworks', 'profile' => 'Artist profile', 'contact_us' => 'Contacting the team', 'accessibility' => 'Text size / language',
+    'privacy' => 'Privacy', 'greeting' => 'Greetings', 'thanks' => 'Thank-yous', 'bye' => 'Goodbyes', 'help' => 'What can I ask', 'name_search' => 'Artwork / artist name search',
+    'munimuni' => 'Meaning of Munimuni', 'surprise' => 'Surprise me (random artwork)',
+];
+
 /* ── Device breakdown ── */
 try {
     $devStmt = $db->prepare("
@@ -231,8 +276,8 @@ $brCounts  = array_column($browserStats, 'cnt');
 <!-- Date Range Filter -->
 <div class="card" style="margin-bottom:1.25rem;">
     <div class="card-body" style="padding:0.85rem 1.25rem;">
-        <form method="GET" class="flex flex-wrap gap-2 items-center">
-            <span style="font-size:0.8rem;color:var(--wood-medium);font-weight:600;">Date Range:</span>
+        <form method="GET" class="flex flex-wrap gap-2 items-center wa-date-form">
+            <span class="wa-date-label" style="font-size:0.8rem;color:var(--wood-medium);font-weight:600;">Date Range:</span>
             <input type="date" name="date_from" class="form-control" style="max-width:160px;"
                    value="<?php echo htmlspecialchars($safeFrom); ?>">
             <span style="font-size:0.82rem;color:var(--wood-medium);">to</span>
@@ -240,7 +285,7 @@ $brCounts  = array_column($browserStats, 'cnt');
                    value="<?php echo htmlspecialchars($safeTo); ?>">
             <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-magnifying-glass"></i> Apply</button>
             <a href="website-analytics.php" class="btn btn-secondary btn-sm"><i class="fas fa-rotate-left"></i> Reset</a>
-            <span class="text-sm text-muted" style="margin-left:auto;">
+            <span class="text-sm text-muted wa-date-note" style="margin-left:auto;">
                 <i class="fas fa-shield-halved" style="color:var(--gold);margin-right:0.3rem;"></i>
                 All visitor data is anonymous — no names, emails, or personal details are collected.
             </span>
@@ -294,6 +339,80 @@ $brCounts  = array_column($browserStats, 'cnt');
             <div class="stat-badge" style="background:#f8d7ff;color:#6c3483;"><?php echo $pendingExperiences; ?> Pending</div>
         <?php else: ?>
             <div class="stat-badge gold">All Reviewed</div>
+        <?php endif; ?>
+    </div>
+    <div class="stat-card">
+        <div class="stat-card-top brown"></div>
+        <div class="stat-icon-wrap"><i class="fas fa-qrcode"></i></div>
+        <div class="stat-label">QR Code Scans</div>
+        <div class="stat-value"><?php echo number_format($qrScans); ?></div>
+        <div class="stat-badge gold">From Exhibit Labels</div>
+    </div>
+</div>
+
+<!-- Chatbot questions -->
+<div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-header">
+        <div class="card-title"><i class="fas fa-comments"></i> Chatbot Questions <span style="font-size:.72rem;font-weight:400;color:var(--wood-medium);">— what visitors ask Munimuni</span></div>
+        <span class="badge badge-gold"><?php echo number_format($cbTotal); ?> question<?php echo $cbTotal === 1 ? '' : 's'; ?><?php if ($cbTotal): ?> · <?php echo round($cbAnswered / $cbTotal * 100); ?>% answered<?php endif; ?></span>
+    </div>
+    <div class="card-body">
+        <?php if ($cbTotal === 0): ?>
+            <div style="text-align:center;padding:1.5rem 1rem;color:var(--wood-medium);font-style:italic;font-size:0.85rem;">
+                No chatbot questions in this period yet. Visitors can ask the assistant using the <strong>Munimuni</strong> chat button on every public page.
+            </div>
+        <?php else: ?>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;">
+            <div>
+                <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--wood-medium);font-weight:700;margin-bottom:.5rem;">Most asked topics</div>
+                <?php $cbMax = $cbTopics ? max(array_column($cbTopics, 'cnt')) : 1; foreach ($cbTopics as $t): ?>
+                <div style="margin-bottom:.55rem;">
+                    <div style="display:flex;justify-content:space-between;font-size:.82rem;"><span style="font-weight:600;color:var(--wood-dark);"><?php echo htmlspecialchars($cbTopicNames[$t['intent']] ?? $t['intent']); ?></span><span style="color:var(--wood-medium);"><?php echo (int)$t['cnt']; ?></span></div>
+                    <div style="height:5px;background:rgba(0,0,0,0.07);border-radius:3px;margin-top:.2rem;"><div style="height:5px;width:<?php echo round($t['cnt'] / $cbMax * 100); ?>%;background:var(--gold);border-radius:3px;"></div></div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <div>
+                <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--wood-medium);font-weight:700;margin-bottom:.5rem;">Not answered yet — consider adding these</div>
+                <?php if ($cbUnanswered): foreach ($cbUnanswered as $u): ?>
+                <div style="font-size:.82rem;padding:.4rem .6rem;background:var(--parchment);border-radius:6px;margin-bottom:.35rem;display:flex;gap:.5rem;justify-content:space-between;">
+                    <span style="color:var(--wood-dark);">“<?php echo htmlspecialchars($u['question']); ?>”</span>
+                    <span style="color:var(--wood-medium);white-space:nowrap;font-size:.72rem;"><?php echo (int)$u['times'] > 1 ? (int)$u['times'] . '× · ' : ''; ?><?php echo date('M j', strtotime($u['last_at'])); ?></span>
+                </div>
+                <?php endforeach; else: ?>
+                <div style="font-size:.82rem;color:var(--success);"><i class="fas fa-check-circle"></i> Every question in this period was answered.</div>
+                <?php endif; ?>
+                <div style="font-size:.72rem;color:var(--wood-medium);margin-top:.5rem;">Answers live in <code>includes/chatbot-knowledge.php</code>. Questions are stored anonymously.</div>
+            </div>
+        </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<!-- Most scanned artworks (QR exhibit labels) -->
+<div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-header">
+        <div class="card-title"><i class="fas fa-qrcode"></i> Most Scanned Artworks</div>
+        <a href="qr-labels.php?all=1" target="_blank" class="btn btn-sm btn-secondary"><i class="fas fa-print"></i> QR Labels</a>
+    </div>
+    <div class="card-body" style="padding:0;">
+        <?php if (!empty($qrTop)): ?>
+            <?php $qrMax = max(array_column($qrTop, 'scans')) ?: 1; foreach ($qrTop as $i => $q): ?>
+            <div style="display:flex;align-items:center;gap:0.75rem;padding:0.7rem 1.25rem;border-bottom:1px solid rgba(200,161,101,0.12);">
+                <span style="width:22px;height:22px;border-radius:50%;background:rgba(200,161,101,.18);color:var(--gold-dark);font-size:.72rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><?php echo $i + 1; ?></span>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-size:0.85rem;font-weight:600;color:var(--wood-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?php echo htmlspecialchars(preg_replace('/^QR Scan: /', '', $q['title'] ?? 'Artwork')); ?></div>
+                    <div style="height:5px;background:rgba(0,0,0,0.07);border-radius:3px;margin-top:0.3rem;">
+                        <div style="height:5px;width:<?php echo round($q['scans'] / $qrMax * 100); ?>%;background:var(--gold);border-radius:3px;"></div>
+                    </div>
+                </div>
+                <span style="font-weight:700;color:var(--wood-dark);font-size:0.9rem;"><?php echo number_format($q['scans']); ?></span>
+            </div>
+            <?php endforeach; ?>
+        <?php else: ?>
+            <div style="text-align:center;padding:2rem 1rem;color:var(--wood-medium);font-style:italic;font-size:0.85rem;">
+                No QR scans in this period yet. Print labels from <strong>Manage Artworks → Print All QR Labels</strong> and place them beside the artworks at your next exhibit.
+            </div>
         <?php endif; ?>
     </div>
 </div>

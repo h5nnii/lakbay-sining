@@ -137,34 +137,78 @@ if ($singleId && $single) {
 
       <div style="position:sticky;top:1.5rem;">
         <div class="vp-card p-card">
-          <h4 style="font-family:'Cinzel',serif;font-size:0.75rem;letter-spacing:1.5px;color:var(--gold-dark);margin-bottom:1.25rem;">EVENT DETAILS</h4>
-          <table class="vp-info-table">
-            <tr><td>Date</td><td><?php echo date('F j, Y', strtotime($single['event_date'])); ?></td></tr>
+          <h4 style="font-family:'Cinzel',serif;font-size:0.8rem;letter-spacing:1.8px;color:var(--gold-dark);margin-bottom:1.25rem;padding-bottom:0.65rem;border-bottom:2px solid var(--gold-dark);">
+            <i class="fas fa-circle-info" style="margin-right:0.4rem;"></i>EVENT DETAILS
+          </h4>
+          <div style="display:flex;flex-direction:column;gap:0;">
+            <!-- Date -->
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.7rem 0;border-bottom:1px solid var(--border);">
+              <i class="fas fa-calendar-day" style="color:var(--gold);font-size:0.85rem;margin-top:0.15rem;width:16px;text-align:center;flex-shrink:0;"></i>
+              <div>
+                <div style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:0.2rem;">DATE</div>
+                <div style="font-size:0.88rem;font-weight:700;color:var(--text-dark);"><?php echo date('F j, Y', strtotime($single['event_date'])); ?></div>
+              </div>
+            </div>
             <?php if ($single['event_end_date']): ?>
-            <tr><td>End Date</td><td><?php echo date('F j, Y', strtotime($single['event_end_date'])); ?></td></tr>
+            <!-- End Date -->
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.7rem 0;border-bottom:1px solid var(--border);">
+              <i class="fas fa-calendar-check" style="color:var(--gold);font-size:0.85rem;margin-top:0.15rem;width:16px;text-align:center;flex-shrink:0;"></i>
+              <div>
+                <div style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:0.2rem;">END DATE</div>
+                <div style="font-size:0.88rem;font-weight:700;color:var(--text-dark);"><?php echo date('F j, Y', strtotime($single['event_end_date'])); ?></div>
+              </div>
+            </div>
             <?php endif; ?>
             <?php if ($single['venue']): ?>
-            <tr><td>Venue</td><td><?php echo htmlspecialchars($single['venue']); ?></td></tr>
+            <!-- Venue -->
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.7rem 0;border-bottom:1px solid var(--border);">
+              <i class="fas fa-location-dot" style="color:var(--gold);font-size:0.85rem;margin-top:0.15rem;width:16px;text-align:center;flex-shrink:0;"></i>
+              <div>
+                <div style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:0.2rem;">VENUE</div>
+                <div style="font-size:0.88rem;font-weight:700;color:var(--text-dark);"><?php echo htmlspecialchars($single['venue']); ?></div>
+              </div>
+            </div>
             <?php endif; ?>
-            <tr><td>Status</td><td><span class="vp-event-status status-<?php echo strtolower($single['status']); ?>"><?php echo htmlspecialchars($single['status']); ?></span></td></tr>
+            <!-- Status -->
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.7rem 0;border-bottom:1px solid var(--border);">
+              <i class="fas fa-circle-dot" style="color:var(--gold);font-size:0.85rem;margin-top:0.15rem;width:16px;text-align:center;flex-shrink:0;"></i>
+              <div>
+                <div style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:0.2rem;">STATUS</div>
+                <span class="vp-event-status status-<?php echo strtolower($single['status']); ?>"><?php echo htmlspecialchars($single['status']); ?></span>
+              </div>
+            </div>
             <?php if ($single['max_registrations']): ?>
-            <tr><td>Slots</td><td><?php echo $single['current_registrations']??0; ?> / <?php echo $single['max_registrations']; ?> registered</td></tr>
+            <!-- Slots -->
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.7rem 0;border-bottom:1px solid var(--border);">
+              <i class="fas fa-ticket" style="color:var(--gold);font-size:0.85rem;margin-top:0.15rem;width:16px;text-align:center;flex-shrink:0;"></i>
+              <div>
+                <div style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:0.2rem;">SLOTS</div>
+                <div style="font-size:0.88rem;font-weight:700;color:var(--text-dark);"><?php echo $single['current_registrations']??0; ?> / <?php echo $single['max_registrations']; ?> registered</div>
+              </div>
+            </div>
             <?php endif; ?>
             <?php if ($single['organizer']): ?>
-            <tr><td>Organizer</td><td><?php echo htmlspecialchars($single['organizer']); ?></td></tr>
+            <!-- Organizer -->
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.7rem 0;">
+              <i class="fas fa-user-tie" style="color:var(--gold);font-size:0.85rem;margin-top:0.15rem;width:16px;text-align:center;flex-shrink:0;"></i>
+              <div>
+                <div style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:0.2rem;">ORGANIZER</div>
+                <div style="font-size:0.88rem;font-weight:700;color:var(--text-dark);"><?php echo htmlspecialchars($single['organizer']); ?></div>
+              </div>
+            </div>
             <?php endif; ?>
-          </table>
+          </div>
 
           <div style="margin-top:1.25rem;display:flex;flex-direction:column;gap:0.6rem;">
 
             <?php if (in_array($single['status'], ['Published','Ongoing'])): ?>
-            <!-- Artist-only registration info box -->
+            <!-- Artist registration call-to-action -->
             <div style="background:linear-gradient(135deg,rgba(200,161,101,0.12),rgba(92,64,51,0.08));border:1.5px solid rgba(200,161,101,0.4);border-radius:var(--radius);padding:0.9rem 1rem;text-align:center;">
               <i class="fas fa-palette" style="color:var(--gold-dark);font-size:1.1rem;display:block;margin-bottom:0.4rem;"></i>
-              <p style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--wood-dark);margin:0 0 0.5rem;font-weight:600;">ARTIST REGISTRATION</p>
-              <p style="font-size:0.75rem;color:var(--text-muted);margin:0 0 0.75rem;line-height:1.5;">This event is open for artist participation. Register through the Artist Portal.</p>
-              <a href="<?php echo BASE_URL; ?>artist-login.php" class="btn btn-gold btn-sm btn-block" style="font-size:0.75rem;">
-                <i class="fas fa-calendar-plus"></i> Register via Artist Portal
+              <p style="font-family:'Cinzel',serif;font-size:0.68rem;letter-spacing:0.8px;color:var(--wood-dark);margin:0 0 0.5rem;font-weight:600;">ARTIST PARTICIPATION</p>
+              <p style="font-size:0.75rem;color:var(--text-muted);margin:0 0 0.75rem;line-height:1.5;">Are you an artist? Join our community and be part of this event.</p>
+              <a href="<?php echo BASE_URL; ?>register.php" class="btn btn-gold btn-sm btn-block" style="font-size:0.75rem;">
+                <i class="fas fa-user-plus"></i> Be Part of the Story!
               </a>
             </div>
             <?php endif; ?>
@@ -344,7 +388,7 @@ if ($singleId && $single) {
           </div>
           <?php else: ?>
           <div style="height:90px;background:linear-gradient(135deg,var(--wood-dark),var(--wood-medium));display:flex;align-items:center;justify-content:center;">
-            <i class="fas fa-calendar-star" style="font-size:2rem;color:var(--gold-light);opacity:0.6;"></i>
+            <i class="fas fa-clipboard-check" style="font-size:2rem;color:var(--gold-light);opacity:0.6;"></i>
           </div>
           <?php endif; ?>
           <div style="padding:1.25rem 1.25rem 0.75rem;">

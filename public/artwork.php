@@ -72,16 +72,37 @@ $copyMsg =
     "Could I ask for more information regarding this artwork?\n\n" .
     $artworkUrl;
 
-$pageTitle = $artwork['title'];
+$pageTitle     = $artwork['title'];
+$ogTitle       = $artwork['title'] . ' by ' . $artwork['artist_name'] . ' — Lakbay Sining';
+$ogDescription = !empty($artwork['description'])
+    ? mb_strimwidth(strip_tags($artwork['description']), 0, 160, '…')
+    : 'Discover this artwork by ' . $artwork['artist_name'] . ' on Lakbay Sining Cultural Art Hub — San Juan, Batangas.';
+$ogImage       = !empty($artwork['image_url'])
+    ? BASE_URL . ltrim($artwork['image_url'], '/')
+    : BASE_URL . 'assets/images/logo.png';
+$ogUrl         = $artworkUrl;
 require_once __DIR__ . '/header.php';
 
 // Track specific artwork view (in addition to generic page_view recorded by header.php)
 try {
     if (class_exists('VisitorTracker')) {
         VisitorTracker::track('Artwork: ' . ($artwork['title'] ?? ''), 'artwork_view', (int)$artwork['artwork_id']);
+
+        // Opened by scanning an exhibit QR label (?src=qr) — count once per visitor session
+        $fromQr = ($_GET['src'] ?? '') === 'qr';
+        if ($fromQr && empty($_SESSION['qr_scanned'][$artwork['artwork_id']])) {
+            VisitorTracker::track('QR Scan: ' . ($artwork['title'] ?? ''), 'qr_scan', (int)$artwork['artwork_id']);
+            $_SESSION['qr_scanned'][$artwork['artwork_id']] = 1;
+        }
     }
 } catch (Exception $e) {}
 ?>
+<?php if (($_GET['src'] ?? '') === 'qr'): ?>
+<script>
+// Remove ?src=qr from the address bar so shared links are not counted as scans
+try { var _u = new URL(location.href); _u.searchParams.delete('src'); history.replaceState(null, '', _u.pathname + _u.search + _u.hash); } catch (e) {}
+</script>
+<?php endif; ?>
 
 <style>
 /* ── Artwork image watermark overlay ── */
@@ -102,6 +123,33 @@ try {
     letter-spacing: 0.06em;
     z-index: 2;
 }
+/* ── Share bar ── */
+.share-bar {
+    margin-top: 1rem;
+    padding: 0.9rem 1rem;
+    background: rgba(200,161,101,0.07);
+    border: 1px solid rgba(200,161,101,0.2);
+    border-radius: var(--radius, 8px);
+}
+.share-label {
+    font-family: 'Cinzel', serif; font-size: 0.7rem; letter-spacing: 1.5px;
+    color: var(--gold-dark, #8B6914); text-transform: uppercase;
+    display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem;
+}
+.share-btns { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+.share-btn {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.45rem 0.85rem; border-radius: 6px;
+    font-size: 0.79rem; font-weight: 600; text-decoration: none;
+    border: none; cursor: pointer;
+    transition: opacity 0.15s, transform 0.12s;
+}
+.share-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+.share-fb   { background: #1877F2; color: #fff; }
+.share-x    { background: #000; color: #fff; }
+.share-wa   { background: #25D366; color: #fff; }
+.share-copy { background: rgba(200,161,101,0.15); color: var(--gold-dark,#8B6914); border: 1.5px solid rgba(200,161,101,0.4); }
+.share-copy.copied { background: #2d8a4e; color: #fff; border-color: #2d8a4e; }
 /* ── Authenticity section ── */
 .art-auth-box {
     border: 1px solid rgba(200,161,101,0.4);
@@ -420,13 +468,28 @@ try {
         <?php endif; ?>
 
         <!-- Share -->
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <span style="font-size:0.75rem;color:var(--text-muted);align-self:center;font-family:'Cinzel',serif;letter-spacing:0.5px;">SHARE</span>
-          <a href="https://www.facebook.com/sharer/sharer.php?u=<?php echo urlencode($artworkUrl); ?>"
-             target="_blank" rel="noopener"
-             class="btn btn-sm btn-outline-brown" style="gap:0.35rem;">
-            <i class="fab fa-facebook-f"></i> Facebook
-          </a>
+        <?php
+        $shareText = '🎨 "' . $artwork['title'] . '" by ' . $artwork['artist_name'] . ' — Discover local artworks from San Juan, Batangas on Lakbay Sining!';
+        $shareFb   = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($artworkUrl);
+        $shareX    = 'https://twitter.com/intent/tweet?text=' . urlencode($shareText) . '&url=' . urlencode($artworkUrl);
+        $shareWa   = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $artworkUrl);
+        ?>
+        <div class="share-bar">
+          <div class="share-label"><i class="fas fa-share-nodes"></i> Share This Artwork</div>
+          <div class="share-btns">
+            <a href="<?php echo $shareFb; ?>" target="_blank" rel="noopener" class="share-btn share-fb">
+              <i class="fab fa-facebook-f"></i> Facebook
+            </a>
+            <a href="<?php echo $shareX; ?>" target="_blank" rel="noopener" class="share-btn share-x">
+              <i class="fab fa-x-twitter"></i> Twitter / X
+            </a>
+            <a href="<?php echo $shareWa; ?>" target="_blank" rel="noopener" class="share-btn share-wa">
+              <i class="fab fa-whatsapp"></i> WhatsApp
+            </a>
+            <button onclick="copyArtworkLink()" class="share-btn share-copy" id="artShareCopyBtn">
+              <i class="fas fa-link"></i> <span id="artShareCopyLabel">Copy Link</span>
+            </button>
+          </div>
         </div>
 
         <!-- Copyright Notice -->
@@ -545,5 +608,18 @@ function fallbackCopy(text, cb) {
   ta.value = text; ta.style.cssText='position:fixed;opacity:0;top:0;left:0;';
   document.body.appendChild(ta); ta.select(); document.execCommand('copy');
   document.body.removeChild(ta); if (cb) cb();
+}
+function copyArtworkLink() {
+  var url = <?php echo json_encode($artworkUrl); ?>;
+  var btn = document.getElementById('artShareCopyBtn');
+  var lbl = document.getElementById('artShareCopyLabel');
+  function onCopied() {
+    if (btn) btn.classList.add('copied');
+    if (lbl) lbl.textContent = '✓ Copied!';
+    setTimeout(function(){ if(btn) btn.classList.remove('copied'); if(lbl) lbl.textContent='Copy Link'; }, 2200);
+  }
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(onCopied).catch(function(){ fallbackCopy(url, onCopied); });
+  } else { fallbackCopy(url, onCopied); }
 }
 </script>
