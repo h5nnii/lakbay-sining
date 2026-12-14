@@ -6,3 +6,12 @@ storage/report_tmp/
 *.log
 *.lnk
 .vscode/
+
+# Mirror .gitignore (CLI deploys ignore .gitignore when this file exists)
+assets/uploads/
+vendor/*
+!vendor/phpmailer/
+vendor/phpmailer/PHPMailer-7.1.1/
+vendor/phpmailer/*.zip
+.git/
+.vercel
