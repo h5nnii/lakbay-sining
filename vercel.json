@@ -1,4 +1,6 @@
 {
+  "buildCommand": "",
+  "outputDirectory": ".",
   "functions": {
     "api/index.php": {
       "runtime": "vercel-php@0.9.0",
@@ -7,10 +9,10 @@
     }
   },
   "routes": [
-    { "src": "/(config|models|includes|controllers|database|vendor|storage|views)(/.*)?", "status": 404 },
-    { "src": "/.*\\.(sql|md|log|lnk|htaccess|json)$", "status": 404 },
-    { "src": "/api/index\\.php", "status": 404 },
+    { "src": "/(config|models|includes|controllers|database|vendor|storage|views|api)(/.*)?", "dest": "/api/index.php?__route=__blocked" },
+    { "src": "/.*\\.(sql|md|log|lnk|htaccess|json|zip|env.*)$", "dest": "/api/index.php?__route=__blocked" },
     { "src": "/(.*\\.php)$", "dest": "/api/index.php?__route=$1" },
+    { "src": "/(.*/)?$", "dest": "/api/index.php?__route=$1" },
     { "src": "/manage/(.*\\.(css|js|png|jpe?g|gif|svg|ico|webp))$", "dest": "/admin/$1" },
     { "handle": "filesystem" },
     { "src": "/(.*)", "dest": "/api/index.php?__route=$1" }

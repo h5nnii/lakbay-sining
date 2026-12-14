@@ -31,3 +31,6 @@ assets/uploads/backups/
 # PHPMailer: only the 3 files the app loads are committed
 vendor/phpmailer/PHPMailer-7.1.1/
 vendor/phpmailer/*.zip
+
+.vercel
+.env*

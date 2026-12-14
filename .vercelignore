@@ -15,3 +15,4 @@ vendor/phpmailer/PHPMailer-7.1.1/
 vendor/phpmailer/*.zip
 .git/
 .vercel
+.env*
